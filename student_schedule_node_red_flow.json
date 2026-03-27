@@ -1,0 +1,159 @@
+[
+    {
+        "id": "62b55afe3e6ac0e5",
+        "type": "mysql2",
+        "z": "70db57f744df9fbc",
+        "name": "DB: query eventi imminenti",
+        "server": "95a991c1d73cbb66",
+        "bind": "",
+        "topic": "",
+        "x": 520,
+        "y": 140,
+        "wires": [
+            ["23f51a4c8ca5a7db"]
+        ]
+    },
+    {
+        "id": "95a991c1d73cbb66",
+        "type": "mysql2-server",
+        "host": "core-mariadb",
+        "port": "3306",
+        "username": "student_schedule",
+        "password": "student",
+        "db": "student_schedule",
+        "servername": "student_schedule"
+    },
+    {
+        "id": "7c63226e5fc90d4f",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-mysql2": "0.2.0"
+        }
+    },
+    {
+        "id": "5eb202a7d3c6fb8f",
+        "type": "inject",
+        "z": "70db57f744df9fbc",
+        "name": "Ogni minuto",
+        "props": [{"p":"payload"}],
+        "repeat": "60",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "2",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 140,
+        "wires": [["4db1a9e1f78a5f93"]]
+    },
+    {
+        "id": "4db1a9e1f78a5f93",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Genera query eventi imminenti",
+        "func": "var q = `SELECT e.id, e.user_id, e.title, e.description, e.start_at, e.end_at, e.notify_before, e.notify_channels, u.notify_service, u.tts_media_player\nFROM schedule_events e\nJOIN schedule_users u ON u.id = e.user_id\nWHERE e.is_active=1\n  AND e.start_at BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 60 MINUTE)\n  AND e.status='scheduled'\n  AND NOT EXISTS (\n    SELECT 1 FROM schedule_notifications n WHERE n.event_id=e.id AND n.status='sent' AND n.channel='mobile'\n  )\nORDER BY e.start_at`;\nmsg.topic = q;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "x": 330,
+        "y": 140,
+        "wires": [["62b55afe3e6ac0e5"]]
+    },
+    {
+        "id": "23f51a4c8ca5a7db",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Crea notifiche payload",
+        "func": "// msg.payload è array eventi\nvar notifications = [];\nmsg.payload.forEach(function(ev){\n    try {\n        var notifyChannels = JSON.parse(ev.notify_channels);\n    } catch (e) {\n        notifyChannels = ['mobile'];\n    }\n    var note = {\n        event_id: ev.id,\n        user_id: ev.user_id,\n        title: ev.title,\n        body: (ev.description || '') + ' - ' + ev.start_at + ' / ' + ev.end_at,\n        notify_service: ev.notify_service,\n        tts_media_player: ev.tts_media_player,\n        channels: notifyChannels,\n        scheduled_at: new Date().toISOString().slice(0,19).replace('T',' '),\n        status: 'pending'\n    };\n    notifications.push(note);\n});\nmsg.notifications = notifications;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 720,
+        "y": 140,
+        "wires": [["9bcd7495a0d32eca"]]
+    },
+    {
+        "id": "9bcd7495a0d32eca",
+        "type": "split",
+        "z": "70db57f744df9fbc",
+        "name": "Per evento",
+        "splt": "\n",
+        "spltType": "str",
+        "arraySplt": 1,
+        "stream": false,
+        "addname": "payload",
+        "x": 960,
+        "y": 140,
+        "wires": [["4fcb146a8f3d84bb"]]
+    },
+    {
+        "id": "4fcb146a8f3d84bb",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Invia notifica mobile e tts",
+        "func": "var note = msg.payload;\nvar nodes = [];\nif (note.channels.indexOf('mobile') !== -1 && note.notify_service) {\n    var mobile = {\n        payload:{\n            domain:'notify',\n            service: note.notify_service.replace('notify.',''),\n            service_data: { title: note.title, message: note.body }\n        }\n    };\n    nodes.push(mobile);\n}\nif (note.channels.indexOf('tts') !== -1 && note.tts_media_player) {\n    var tts = {\n        payload:{\n            domain:'tts',\n            service:'google_translate_say',\n            service_data: { entity_id: note.tts_media_player, message: note.body }\n        }\n    };\n    nodes.push(tts);\n}\nif (nodes.length===0) {\n    // fallback persistent notification\n    var persist = {\n        payload:{\n            domain:'persistent_notification',\n            service:'create',\n            service_data: { title: note.title, message: note.body }\n        }\n    };\n    nodes.push(persist);\n}\nmsg.actions = nodes;\nmsg.note = note;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 1200,
+        "y": 140,
+        "wires": [["b63243d12d6f4b31"]]
+    },
+    {
+        "id": "b63243d12d6f4b31",
+        "type": "change",
+        "z": "70db57f744df9fbc",
+        "name": "Operazioni in serie",
+        "rules": [
+            {"t":"set","p":"payload","pt":"msg","to":"note","tot":"msg"}
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1410,
+        "y": 140,
+        "wires": [["977e8420f3ec6070"]]
+    },
+    {
+        "id": "977e8420f3ec6070",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Inserisci storico notifiche",
+        "func": "var q = `INSERT INTO schedule_notifications (event_id, user_id, scheduled_at, status, channel, payload) VALUES (` +\n    msg.note.event_id + ', ' +\n    msg.note.user_id + ', ' +\n    '\"' + msg.note.scheduled_at + '\"' + ', ' +\n    '\"sent\"' + ', ' +\n    '\"mobile\"' + ', ' +\n    '\"' + JSON.stringify(msg.note).replace(/\"/g, '\\\"') + '\"' +\n    ')';\nmsg.topic = q;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 1630,
+        "y": 140,
+        "wires": [["ea92f3c16b0e8a11"]]
+    },
+    {
+        "id": "ea92f3c16b0e8a11",
+        "type": "mysql2",
+        "z": "70db57f744df9fbc",
+        "name": "DB inserisci notification",
+        "server": "95a991c1d73cbb66",
+        "bind": "",
+        "topic": "",
+        "x": 1830,
+        "y": 140,
+        "wires": [["e8d6f56b1f821b04"]]
+    },
+    {
+        "id": "e8d6f56b1f821b04",
+        "type": "debug",
+        "z": "70db57f744df9fbc",
+        "name": "Debug finale",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "x": 2030,
+        "y": 140,
+        "wires": []
+    }
+]

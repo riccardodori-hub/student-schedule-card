@@ -1,0 +1,8 @@
+# Aggiungi questa sezione a /config/configuration.yaml
+
+student_schedule_v2:
+  db_host: core-mariadb
+  db_port: 3306
+  db_name: student_schedule
+  db_user: homeassistant
+  db_password: homeassistant

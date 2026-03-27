@@ -1,0 +1,21 @@
+# === FIX: Configuration.yaml ===
+# Aggiungi questa sezione a /config/configuration.yaml
+# (sostituisci HOSTNAME_VERO con quello che troverai)
+
+student_schedule_v2:
+  db_host: HOSTNAME_VERO  # <-- MODIFICA QUESTO
+  db_port: 3306
+  db_name: student_schedule
+  db_user: homeassistant
+  db_password: homeassistant  # <-- Anche questo, se diverso
+
+# OPZIONI COMUNI:
+# - Se HA è in Docker Compose: core-mariadb
+# - Se HA è standalone: localhost oppure 127.0.0.1
+# - Se HA è su VM/NAS: IP_DELLA_HA (es. 192.168.1.100)
+
+# COME TROVARE L'HOSTNAME:
+# 1. Vai a Settings → Add-ons → MariaDB
+# 2. Apri il Log dell'add-on
+# 3. Cerca righe tipo "Server is ready at..."
+# 4. Oppure controlla come phpMyAdmin si collega (stesso hostname!)

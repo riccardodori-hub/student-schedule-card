@@ -1,0 +1,159 @@
+views:
+  - title: Home
+    panel: true
+    cards:
+      - type: custom:student-schedule-card
+        name: Student Schedule
+        description: Settimana
+        default_placeholder: '--'
+        show_highlight: true
+        show_teachers: true
+        shorten_teacher_names: false
+        show_breaks: true
+        break_label: Intervallo
+        days:
+          - Lunedì
+          - Martedì
+          - Mercoledì
+          - Giovedì
+          - Venerdì
+        times:
+          - 8:05 - 9:05
+          - 9:05 - 10:05
+          - 10:30 - 11:30
+          - 11:30 - 12:30
+          - 12:30 - 13:30
+          - 14:30 - 16:00
+        breaks:
+          - 10:05 - 10:30
+        lunch:
+          start: '13:30'
+          end: '14:30'
+          label: Pranzo
+          notify_before: 15
+        subjects:
+          '1':
+            - subject: Italiano
+              teacher: Antonella
+              free: false
+            - subject: Italiano
+              teacher: Antonella
+              free: false
+            - subject: Geografia
+              teacher: Alessia
+              free: false
+            - subject: Geografia
+              teacher: Alessia
+              free: false
+            - subject: Arte
+              teacher: Alessia
+              free: false
+            - subject: Dopo Scuola
+              teacher: null
+              free: false
+          '2':
+            - subject: Inglese
+              teacher: Alessia
+              free: false
+            - subject: Storia
+              teacher: Alessia
+              free: false
+            - subject: Storia
+              teacher: Alessia
+              free: false
+            - subject: Matematica
+              teacher: Antonella
+              free: false
+            - subject: Matematica
+              teacher: Antonella
+              free: false
+            - subject: Dopo Scuola
+              teacher: null
+              free: false
+          '3':
+            - subject: Italiano
+              teacher: Antonella
+              free: false
+            - subject: Matematica
+              teacher: Antonella
+              free: false
+            - subject: Matematica
+              teacher: Antonella
+              free: false
+            - subject: Motoria
+              teacher: Alessia
+              free: false
+            - subject: Motoria
+              teacher: Alessia
+              free: false
+            - subject: Dopo Scuola
+              teacher: null
+              free: false
+          '4':
+            - subject: Italiano
+              teacher: Antonella
+              free: false
+            - subject: Italiano
+              teacher: Antonella
+              free: false
+            - subject: Matematica
+              teacher: Antonella
+              free: false
+            - subject: Matematica
+              teacher: Antonella
+              free: false
+            - subject: Musica
+              teacher: Antonella
+              free: false
+            - subject: Dopo Scuola
+              teacher: null
+              free: false
+          '5':
+            - subject: Italiano
+              teacher: Antonella
+              free: false
+            - subject: Scienze
+              teacher: Alessia
+              free: false
+            - subject: Arte
+              teacher: Alessia
+              free: false
+            - subject: Religione
+              teacher: Michela
+              free: false
+            - subject: Religione
+              teacher: Michela
+              free: false
+            - subject: Dopo Scuola
+              teacher: null
+              free: false
+          '6':
+            - free: true
+            - free: true
+          '7':
+            - free: true
+            - free: true
+        colors:
+          Italiano: '#2196f3'
+          Matematica: '#4caf50'
+          Inglese: '#f44336'
+          Motoria: '#9c27b0'
+          Storia: '#94c3d0'
+          Arte: '#99cc18'
+          Religione: '#9c9c9c'
+          Dopo Scuola: '#Ffc0cb'
+          FREE: '#cccccc'
+        extra_events:
+          - name: Teatro
+            days:
+              - 2
+            start: '17:30'
+            end: '19:30'
+            notify_before: 30
+          - name: Futurabile
+            days:
+              - 1
+            start: '14:00'
+            end: '15:00'
+            notify_before: 120
+        notify_service: notify.mobile_app_sm_a536b

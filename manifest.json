@@ -1,0 +1,10 @@
+{
+  "domain": "student_schedule_v2",
+  "name": "Student Schedule v2",
+  "version": "1.0.1",
+  "documentation": "",
+  "requirements": ["aiomysql>=0.1.1"],
+  "dependencies": ["http"],
+  "codeowners": [],
+  "config_flow": false
+}
