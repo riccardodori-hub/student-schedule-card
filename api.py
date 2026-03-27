@@ -1,12 +1,17 @@
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from aiohttp import web
 from homeassistant.core import HomeAssistant
 from homeassistant.components.http import HomeAssistantView
 
 _LOGGER = logging.getLogger(__name__)
 DOMAIN = "student_schedule_v2"
+
+DAY_MAP = {
+    'MO': 0, 'TU': 1, 'WE': 2, 'TH': 3, 'FR': 4, 'SA': 5, 'SU': 6
+}
+
 
 def serialize_row(row):
     """Convert datetime objects to ISO strings for JSON serialization"""
@@ -17,6 +22,71 @@ def serialize_row(row):
         if isinstance(value, datetime):
             result[key] = value.isoformat()
     return result
+
+
+def parse_repeat_rule(rule):
+    props = {}
+    for part in rule.split(';'):
+        if '=' in part:
+            k, v = part.split('=', 1)
+            props[k] = v
+    return props
+
+
+def generate_weekly_event_instances(event, days=28):
+    if not event.get('repeat_rule'):
+        return []
+
+    props = parse_repeat_rule(event['repeat_rule'])
+    if props.get('FREQ') != 'WEEKLY' or 'BYDAY' not in props:
+        return []
+
+    base_start = datetime.fromisoformat(event['start_at'])
+    base_end = datetime.fromisoformat(event['end_at'])
+    bydays = props['BYDAY'].split(',')
+    interval = int(props.get('INTERVAL', 1))
+
+    occurrences = []
+    start_date = base_start.date()
+    end_date = start_date + timedelta(days=days)
+
+    for byday in bydays:
+        if byday not in DAY_MAP:
+            continue
+        weekday_target = DAY_MAP[byday]
+
+        current = start_date
+        while current <= end_date:
+            if current.weekday() == weekday_target:
+                occurrence_start = base_start.replace(year=current.year, month=current.month, day=current.day)
+                occurrence_end = base_end.replace(year=current.year, month=current.month, day=current.day)
+
+                if occurrence_start >= datetime.now() - timedelta(days=1):
+                    occurrences.append({
+                        **event,
+                        'id': f"{event['id']}-{current.isoformat()}",
+                        'start_at': occurrence_start.isoformat(),
+                        'end_at': occurrence_end.isoformat(),
+                        'is_recurring_instance': True
+                    })
+
+            current += timedelta(days=1)
+
+        # passo per intervallo settimanale se >1
+        start_date += timedelta(weeks=interval)
+
+    return occurrences
+
+
+def expand_recurring_events(events, days=28):
+    expanded = []
+    for ev in events:
+        expanded.append(ev)
+        if ev.get('repeat_rule'):
+            expanded.extend(generate_weekly_event_instances(ev, days))
+    # Rimuove duplicati e ordina per data
+    expanded_sorted = sorted(expanded, key=lambda x: x.get('start_at', ''))
+    return expanded_sorted
 
 # Prova import aiomysql, fallback se non disponibile
 try:
@@ -76,8 +146,9 @@ class ScheduleEventsView(HomeAssistantView):
                     )
                     events = await cur.fetchall()
                     payload = [serialize_row(row) for row in events]
+                    payload = expand_recurring_events(payload, days=56)
 
-            _LOGGER.info(f"Events fetched: {len(payload)} records")
+            _LOGGER.info(f"Events fetched: {len(payload)} records (including recurring instances)")
             return web.json_response(payload)
         except Exception as e:
             _LOGGER.error(f"Error fetching events: {e}", exc_info=True)

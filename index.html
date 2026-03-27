@@ -36,6 +36,10 @@
     /* Calendar */
     #calendar { max-width: 100%; margin: 0 auto; }
 
+    /* Generic view toggling */
+    .view { display: none; }
+    .view.active { display: block; }
+
     /* Table view */
     .table-container { display: none; }
     .table-container.active { display: block; }
@@ -98,13 +102,13 @@
 
     <!-- Navigation Tabs -->
     <div class="nav-tabs">
-      <div class="nav-tab active" onclick="switchView('calendar')">
+      <div class="nav-tab active" onclick="switchView('calendar', event)">
         <i class="fas fa-calendar"></i> Calendario
       </div>
-      <div class="nav-tab" onclick="switchView('table')">
+      <div class="nav-tab" onclick="switchView('table', event)">
         <i class="fas fa-table"></i> Tabella
       </div>
-      <div class="nav-tab" onclick="switchView('stats')">
+      <div class="nav-tab" onclick="switchView('stats', event)">
         <i class="fas fa-chart-bar"></i> Statistiche
       </div>
     </div>
@@ -286,18 +290,27 @@
     }
 
     // View switching
-    function switchView(view) {
+    function switchView(view, evt) {
       currentView = view;
       document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.querySelectorAll('.stats-container').forEach(s => s.classList.remove('active'));
 
-      event.target.classList.add('active');
+      if (evt?.currentTarget) {
+        evt.currentTarget.classList.add('active');
+      } else {
+        const tab = document.querySelector(`.nav-tab:not(.active)`);
+        if (tab) tab.classList.add('active');
+      }
 
       if (view === 'stats') {
         loadStats();
-      } else {
-        document.getElementById(view + 'View').classList.add('active');
+      } else if (view === 'table') {
+        document.getElementById('tableView').classList.add('active');
+        renderTable(events);
+      } else if (view === 'calendar') {
+        document.getElementById('calendarView').classList.add('active');
+        initCalendar(events);
       }
     }
 

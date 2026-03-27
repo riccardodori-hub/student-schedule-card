@@ -21,6 +21,7 @@
                 show_teachers: true,
                 shorten_teacher_names: true,
                 student_name: "", // Nuovo campo per nome diretto
+                view_mode: "grid", // "grid" or "table"
                 // notifiche (opzionali)
                 notify_service: null, // es. "notify.mobile_app_myphone"
                 notify_default_lead: 10, // minuti prima dell'evento
@@ -37,6 +38,13 @@
         }
 
         render() {
+            if (this.config.view_mode === "table") {
+                return this._renderTableView();
+            }
+            return this._renderGridView();
+        }
+
+        _renderGridView() {
             const times = this.config.times;
             const subjects = this.config.subjects;
             // Fix: non modificare breaks originale, crea una copia locale
@@ -197,6 +205,108 @@
       `;
         }
 
+        _renderTableView() {
+            const times = this.config.times;
+            const subjects = this.config.subjects;
+            const days = this.config.days;
+            const defaultPlaceholder = this.config.default_placeholder;
+            const showTeachers = this.config.show_teachers !== false;
+
+            const scheduleItems = [];
+
+            // Collect all schedule items
+            days.forEach((dayName, dayIndex) => {
+                const dayKey = (dayIndex + 1).toString();
+                const daySubjects = subjects?.[dayKey] || [];
+
+                times.forEach((timeSlot, timeIndex) => {
+                    const raw = daySubjects[timeIndex];
+                    let subject = defaultPlaceholder;
+                    let teacher = null;
+                    let isFree = false;
+
+                    if (typeof raw === "object" && raw !== null) {
+                        isFree = raw.free === true;
+                        subject = isFree ? defaultPlaceholder : raw.subject || defaultPlaceholder;
+                        teacher = isFree ? null : raw.teacher || null;
+                    } else if (typeof raw === "string") {
+                        subject = raw;
+                    }
+
+                    if (!isFree && subject !== defaultPlaceholder) {
+                        scheduleItems.push({
+                            day: dayName,
+                            time: timeSlot,
+                            subject: subject,
+                            teacher: teacher,
+                            type: "lesson"
+                        });
+                    }
+                });
+            });
+
+            // Add extra events
+            const extraEvents = Array.isArray(this.config.extra_events) ? this.config.extra_events : [];
+            extraEvents.forEach(ev => {
+                const daysForEv = Array.isArray(ev.days) ? ev.days : [];
+                daysForEv.forEach(dayNum => {
+                    if (dayNum >= 1 && dayNum <= days.length) {
+                        scheduleItems.push({
+                            day: days[dayNum - 1],
+                            time: `${ev.start} - ${ev.end}`,
+                            subject: ev.name || "Evento Extra",
+                            teacher: null,
+                            type: "extra"
+                        });
+                    }
+                });
+            });
+
+            // Sort by day and time
+            scheduleItems.sort((a, b) => {
+                const dayOrder = days.indexOf(a.day) - days.indexOf(b.day);
+                if (dayOrder !== 0) return dayOrder;
+                return this._toMinutes(a.time.split("-")[0]) - this._toMinutes(b.time.split("-")[0]);
+            });
+
+            return html`
+        <ha-card
+          header=${this._renderHeader()}
+          style="padding: 16px;"
+        >
+          <div class="table-view">
+            ${scheduleItems.length === 0 ? html`
+              <div class="empty-state">Nessuna lezione programmata</div>
+            ` : html`
+              <table class="schedule-table">
+                <thead>
+                  <tr>
+                    <th>Giorno</th>
+                    <th>Orario</th>
+                    <th>Materia</th>
+                    ${showTeachers ? html`<th>Docente</th>` : ""}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${scheduleItems.map(item => {
+                    const baseColor = this.config.colors?.[item.subject] || (item.type === "extra" ? "#ffd54f" : "#ccc");
+                    return html`
+                      <tr style="background-color: ${this._withAlpha(baseColor, 0.1)};">
+                        <td class="day-cell">${item.day}</td>
+                        <td class="time-cell">${item.time}</td>
+                        <td class="subject-cell">${item.subject}</td>
+                        ${showTeachers ? html`<td class="teacher-cell">${item.teacher || "-"}</td>` : ""}
+                      </tr>
+                    `;
+                  })}
+                </tbody>
+              </table>
+            `}
+          </div>
+        </ha-card>
+      `;
+        }
+
         _calculateTextLength(subject, teacher, showTeachers) {
             const subjectLength = subject ? subject.length : 0;
             const teacherLength = showTeachers && teacher ? teacher.length : 0;
@@ -328,7 +438,7 @@
       }
     }
         _renderHeader() {
-            const { person_entity, student_name, name, icon, description } = this.config;
+            const { person_entity, student_name, name, icon, description, view_mode } = this.config;
 
             // Priorità: person_entity > student_name > name
             if (person_entity && this.hass?.states[person_entity]) {
@@ -349,6 +459,13 @@
                         : html`<ha-icon icon="${entityIcon}"></ha-icon>`}
               <span>${entityName}</span>
             </span>
+            <div class="header-actions">
+              <ha-icon-button
+                .icon=${view_mode === "table" ? "mdi:grid" : "mdi:table"}
+                @click=${this._toggleViewMode}
+                title=${view_mode === "table" ? "Vista griglia" : "Vista tabella"}
+              ></ha-icon-button>
+            </div>
             ${description
                         ? html`<div class="header-description">${description}</div>`
                         : ""}
@@ -364,6 +481,13 @@
               ${icon ? html`<ha-icon icon="${icon}"></ha-icon>` : html`<ha-icon icon="mdi:account-school"></ha-icon>`}
               <span>${student_name}</span>
             </span>
+            <div class="header-actions">
+              <ha-icon-button
+                .icon=${view_mode === "table" ? "mdi:grid" : "mdi:table"}
+                @click=${this._toggleViewMode}
+                title=${view_mode === "table" ? "Vista griglia" : "Vista tabella"}
+              ></ha-icon-button>
+            </div>
             ${description
                         ? html`<div class="header-description">${description}</div>`
                         : ""}
@@ -378,11 +502,23 @@
             ${icon ? html`<ha-icon icon="${icon}"></ha-icon>` : ""}
             <span>${name || "Student Schedule"}</span>
           </span>
+          <div class="header-actions">
+            <ha-icon-button
+              .icon=${view_mode === "table" ? "mdi:grid" : "mdi:table"}
+              @click=${this._toggleViewMode}
+              title=${view_mode === "table" ? "Vista griglia" : "Vista tabella"}
+            ></ha-icon-button>
+          </div>
           ${description
                     ? html`<div class="header-description">${description}</div>`
                     : ""}
         </div>
       `;
+        }
+
+        _toggleViewMode() {
+            this.config.view_mode = this.config.view_mode === "table" ? "grid" : "table";
+            this.requestUpdate();
         }
 
         _withAlpha(hex, alpha = 0.85) {
@@ -480,6 +616,60 @@
         .active-row td {
           border-bottom: 3px solid var(--primary-color);
           font-weight: bold;
+        }
+
+        /* Table view styles */
+        .table-view {
+          width: 100%;
+        }
+        .schedule-table {
+          width: 100%;
+          border-collapse: collapse;
+          margin-top: 8px;
+        }
+        .schedule-table th,
+        .schedule-table td {
+          padding: 8px 12px;
+          text-align: left;
+          border-bottom: 1px solid var(--divider-color);
+        }
+        .schedule-table th {
+          background: var(--table-header-background, rgba(0, 0, 0, 0.05));
+          font-weight: 600;
+          font-size: 0.9em;
+        }
+        .schedule-table .day-cell {
+          font-weight: 500;
+          min-width: 100px;
+        }
+        .schedule-table .time-cell {
+          font-family: monospace;
+          min-width: 120px;
+        }
+        .schedule-table .subject-cell {
+          font-weight: 500;
+        }
+        .schedule-table .teacher-cell {
+          color: var(--secondary-text-color);
+          font-style: italic;
+        }
+        .empty-state {
+          text-align: center;
+          padding: 40px;
+          color: var(--secondary-text-color);
+          font-style: italic;
+        }
+
+        /* Header actions */
+        .header-content {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+        }
+        .header-actions {
+          display: flex;
+          gap: 8px;
         }
       `;
         }

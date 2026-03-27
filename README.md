@@ -158,6 +158,7 @@ notify_default_lead: 10
 
 | Name                  | Type    | Default | Description                                                  |
 |-----------------------|---------|---------|--------------------------------------------------------------|
+| `view_mode`           | string  | "grid"  | View mode: "grid" for timetable, "table" for list view       |
 | `show_breaks`         | bool    | true    | Show break rows                                              |
 | `break_label`         | string  | "Pause" | Label for breaks                                             |
 | `show_rooms`          | bool    | true    | Show room info below subject name                            |
