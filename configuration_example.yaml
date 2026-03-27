@@ -1,0 +1,87 @@
+# Student Schedule v2.0 Configuration
+
+# Aggiungi al tuo configuration.yaml
+
+# Custom Component Configuration
+student_schedule_v2:
+  db_config:
+    host: core-mariadb
+    port: 3306
+    user: homeassistant
+    password: !secret mariadb_password  # O la tua password MariaDB
+    db: homeassistant
+
+# Esempio con credenziali esplicite (NON RACCOMANDATO per produzione)
+# student_schedule_v2:
+#   db_config:
+#     host: core-mariadb
+#     port: 3306
+#     user: homeassistant
+#     password: "tua_password_mariadb"
+#     db: homeassistant
+
+# Se usi un database separato:
+# student_schedule_v2:
+#   db_config:
+#     host: core-mariadb
+#     port: 3306
+#     user: schedule_user
+#     password: !secret schedule_db_password
+#     db: student_schedule_db
+
+# Automation per backup giornaliero (opzionale)
+automation:
+  - alias: "Backup Student Schedule Database"
+    trigger:
+      platform: time
+      at: "02:00:00"
+    action:
+      service: hassio.addon_stdin
+      data:
+        addon: "core_mariadb"
+        input: "mysqldump homeassistant schedule_events schedule_users schedule_notifications > /backup/student_schedule_$(date +%Y%m%d).sql"
+
+# Sensori per monitoraggio (opzionale)
+sensor:
+  - platform: sql
+    db_url: !secret mariadb_url
+    queries:
+      - name: "Eventi Oggi"
+        query: "SELECT COUNT(*) as events_today FROM schedule_events WHERE DATE(start_at) = CURDATE() AND is_active = 1"
+        column: "events_today"
+        unit_of_measurement: "eventi"
+
+      - name: "Eventi Attivi"
+        query: "SELECT COUNT(*) as active_events FROM schedule_events WHERE status = 'scheduled' AND is_active = 1"
+        column: "active_events"
+        unit_of_measurement: "eventi"
+
+# Script per test (opzionale)
+script:
+  test_student_schedule_notification:
+    alias: "Test Notifica Student Schedule"
+    sequence:
+      - service: student_schedule_v2.notify
+        data:
+          user_id: 1
+          title: "Test Notifica"
+          message: "Questa è una notifica di test"
+
+# Input per configurazione dinamica (opzionale)
+input_select:
+  student_schedule_view:
+    name: "Vista Student Schedule"
+    options:
+      - "Calendario"
+      - "Tabella"
+      - "Statistiche"
+    initial: "Calendario"
+
+# Theme customization (opzionale)
+frontend:
+  themes:
+    student_schedule:
+      primary-color: "#007bff"
+      accent-color: "#28a745"
+      card-background-color: "#ffffff"</content>
+<parameter name="filePath">c:\Users\ricca\Development\student-schedule-card\configuration_example.yaml

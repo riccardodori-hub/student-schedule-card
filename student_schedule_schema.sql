@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS `schedule_notifications` (
 
 -- Esempio dati iniziali
 INSERT IGNORE INTO `schedule_users` (`name`,`role`,`notify_service`,`tts_media_player`,`mobile_device_id`) VALUES
-('Alice','student','notify.mobile_app_alice_phone','media_player.cucina','device_id_alice'),
+(1, 'Riccardo', 'student', 1, 'notify.mobile_app_sm_a536b', 'media_player.tv_ue43j5500_2', 'sm_a536b', NULL, '2026-03-27 14:58:20', '2026-03-27 15:00:54'),
 ('Bob','adult','notify.mobile_app_bob_phone','media_player.salotto','device_id_bob');
 
 INSERT IGNORE INTO `schedule_events` (`user_id`,`title`,`description`,`category`,`location`,`start_at`,`end_at`,`repeat_rule`,`notify_before`,`notify_channels`) VALUES

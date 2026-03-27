@@ -201,26 +201,234 @@ class ScheduleUsersView(HomeAssistantView):
             _LOGGER.error(f"Error fetching users: {e}", exc_info=True)
             return web.json_response({"error": str(e)}, status=500)
 
-class ScheduleHealthView(HomeAssistantView):
-    """Health check endpoint"""
-    url = "/api/student_schedule_v2/health"
-    name = "api:student_schedule_v2:health"
-    requires_auth = False
+class ScheduleStatsView(HomeAssistantView):
+    """Statistics and reports endpoint"""
+    url = "/api/student_schedule_v2/stats"
+    name = "api:student_schedule_v2:stats"
+    requires_auth = True
 
     async def get(self, request):
         try:
             hass = request.app["hass"]
-            db_config = hass.data.get(DOMAIN, {}).get("db_config", {})
-            status = {
-                "status": "ok",
-                "aiomysql_available": HAS_AIOMYSQL,
-                "db_configured": bool(db_config),
-                "db_host": db_config.get("host", "N/A"),
-                "db_name": db_config.get("db", "N/A"),
+            pool = await get_db_pool(hass)
+
+            async with pool.acquire() as conn:
+                async with conn.cursor(aiomysql.DictCursor) as cur:
+                    # Total events
+                    await cur.execute("SELECT COUNT(*) as total FROM schedule_events WHERE is_active = 1")
+                    total_result = await cur.fetchone()
+
+                    # Events today
+                    await cur.execute("""
+                        SELECT COUNT(*) as today FROM schedule_events
+                        WHERE DATE(start_at) = CURDATE() AND is_active = 1
+                    """)
+                    today_result = await cur.fetchone()
+
+                    # Completed events
+                    await cur.execute("""
+                        SELECT COUNT(*) as completed FROM schedule_events
+                        WHERE status = 'completed' AND is_active = 1
+                    """)
+                    completed_result = await cur.fetchone()
+
+                    # Active users
+                    await cur.execute("""
+                        SELECT COUNT(DISTINCT user_id) as active_users
+                        FROM schedule_events WHERE is_active = 1
+                    """)
+                    users_result = await cur.fetchone()
+
+                    # Events by category
+                    await cur.execute("""
+                        SELECT category, COUNT(*) as count
+                        FROM schedule_events
+                        WHERE is_active = 1
+                        GROUP BY category
+                    """)
+                    category_stats = await cur.fetchall()
+
+                    # Events by user
+                    await cur.execute("""
+                        SELECT u.name, COUNT(e.id) as event_count
+                        FROM schedule_users u
+                        LEFT JOIN schedule_events e ON u.id = e.user_id AND e.is_active = 1
+                        WHERE u.is_active = 1
+                        GROUP BY u.id, u.name
+                    """)
+                    user_stats = await cur.fetchall()
+
+            stats = {
+                "total_events": total_result["total"],
+                "today_events": today_result["today"],
+                "completed_events": completed_result["completed"],
+                "active_users": users_result["active_users"],
+                "category_breakdown": {row["category"] or "general": row["count"] for row in category_stats},
+                "user_breakdown": {row["name"]: row["event_count"] for row in user_stats},
+                "generated_at": datetime.now().isoformat()
             }
-            return web.json_response(status)
+
+            return web.json_response(stats)
         except Exception as e:
-            _LOGGER.error(f"Health check error: {e}")
+            _LOGGER.error(f"Error fetching stats: {e}", exc_info=True)
+            return web.json_response({"error": str(e)}, status=500)
+
+class ScheduleNotificationsView(HomeAssistantView):
+    """Send notifications through HA"""
+    url = "/api/student_schedule_v2/notify"
+    name = "api:student_schedule_v2:notify"
+    requires_auth = True
+
+    async def post(self, request):
+        try:
+            hass = request.app["hass"]
+            data = await request.json()
+
+            # Validate required fields
+            if not all(k in data for k in ["user_id", "title", "message"]):
+                return web.json_response({"error": "Campi obbligatori: user_id, title, message"}, status=400)
+
+            # Get user info
+            pool = await get_db_pool(hass)
+            async with pool.acquire() as conn:
+                async with conn.cursor(aiomysql.DictCursor) as cur:
+                    await cur.execute("SELECT name, notify_service FROM schedule_users WHERE id = %s AND is_active = 1", (data["user_id"],))
+                    user = await cur.fetchone()
+
+            if not user:
+                return web.json_response({"error": "Utente non trovato"}, status=404)
+
+            # Determine notification service
+            notify_service = user.get("notify_service") or "mobile_app"
+            if notify_service.startswith("notify."):
+                service_name = notify_service.replace("notify.", "")
+            else:
+                service_name = notify_service
+
+            # Send notification via HA
+            try:
+                await hass.services.async_call(
+                    "notify",
+                    service_name,
+                    {
+                        "title": f"📅 {data['title']}",
+                        "message": data["message"],
+                        "data": {
+                            "channel": "Student Schedule",
+                            "importance": "high"
+                        }
+                    }
+                )
+            except Exception as e:
+                # Fallback to persistent notification if mobile app fails
+                try:
+                    await hass.services.async_call(
+                        "persistent_notification",
+                        "create",
+                        {
+                            "title": f"📅 {data['title']}",
+                            "message": data["message"]
+                        }
+                    )
+                except Exception as fallback_e:
+                    # Log the error but don't fail the request
+                    pass
+
+            # Log notification (schema compatibility fallback)
+            async with pool.acquire() as conn:
+                async with conn.cursor() as cur:
+                    payload_json = json.dumps({
+                        "title": data["title"],
+                        "message": data["message"]
+                    })
+
+                    try:
+                        await cur.execute(
+                            "INSERT INTO schedule_notifications (user_id, event_id, scheduled_at, status, channel, payload) "
+                            "VALUES (%s, %s, NOW(), %s, %s, %s)",
+                            (
+                                data["user_id"],
+                                data.get("event_id"),
+                                "sent",
+                                data.get("channel", "mobile"),
+                                payload_json
+                            )
+                        )
+                    except aiomysql.OperationalError as db_err:
+                        # Backward compatibilità con vecchi schema che avevano title/message
+                        if "Unknown column 'payload'" in str(db_err) or "Unknown column 'title'" in str(db_err):
+                            await cur.execute(
+                                "INSERT INTO schedule_notifications (user_id, event_id, title, message, channel, sent_at) "
+                                "VALUES (%s, %s, %s, %s, %s, NOW())",
+                                (
+                                    data["user_id"],
+                                    data.get("event_id"),
+                                    data["title"],
+                                    data["message"],
+                                    data.get("channel", "mobile")
+                                )
+                            )
+                        else:
+                            raise
+
+
+            _LOGGER.info(f"Notification sent to user {user['name']}: {data['title']}")
+            return web.json_response({"success": True, "user": user["name"]})
+        except Exception as e:
+            _LOGGER.error(f"Error sending notification: {e}", exc_info=True)
+            return web.json_response({"error": str(e)}, status=500)
+
+class ScheduleWebhookView(HomeAssistantView):
+    """Webhook endpoint for external event creation (no auth required)"""
+    url = "/api/student_schedule_v2/webhook"
+    name = "api:student_schedule_v2:webhook"
+    requires_auth = False
+
+    async def post(self, request):
+        try:
+            hass = request.app["hass"]
+            data = await request.json()
+
+            # Validate webhook data
+            if not all(k in data for k in ["user_id", "title", "start_at", "end_at"]):
+                return web.json_response({"error": "Campi obbligatori mancanti"}, status=400)
+
+            pool = await get_db_pool(hass)
+            async with pool.acquire() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "INSERT INTO schedule_events (user_id, title, description, start_at, end_at, category, notify_before, notify_channels, status, is_active, created_at, updated_at) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())",
+                        (
+                            data['user_id'],
+                            data['title'],
+                            data.get('description', ''),
+                            data['start_at'],
+                            data['end_at'],
+                            data.get('category', 'general'),
+                            data.get('notify_before', 10),
+                            json.dumps(data.get('notify_channels', ['mobile'])),
+                            data.get('status', 'scheduled'),
+                            1
+                        )
+                    )
+                    event_id = cur.lastrowid
+
+            # Send confirmation notification
+            await hass.services.async_call(
+                "notify",
+                "mobile_app",
+                {
+                    "title": "📅 Nuovo Evento da Webhook",
+                    "message": f"Evento '{data['title']}' creato automaticamente",
+                    "data": {"channel": "Student Schedule"}
+                }
+            )
+
+            _LOGGER.info(f"Webhook event created: ID {event_id}")
+            return web.json_response({"success": True, "event_id": event_id})
+        except Exception as e:
+            _LOGGER.error(f"Webhook error: {e}", exc_info=True)
             return web.json_response({"error": str(e)}, status=500)
 
 async def async_setup_api(hass: HomeAssistant):
@@ -228,5 +436,7 @@ async def async_setup_api(hass: HomeAssistant):
     hass.http.register_view(ScheduleEventsView())
     hass.http.register_view(ScheduleEventView())
     hass.http.register_view(ScheduleUsersView())
-    hass.http.register_view(ScheduleHealthView())
+    hass.http.register_view(ScheduleStatsView())
+    hass.http.register_view(ScheduleNotificationsView())
+    hass.http.register_view(ScheduleWebhookView())
     _LOGGER.info("API endpoints registered")

@@ -1,0 +1,310 @@
+[
+    {
+        "id": "schedule-notification-flow",
+        "type": "tab",
+        "label": "Student Schedule Notifications",
+        "disabled": false,
+        "info": "Flusso per notifiche automatiche degli eventi scolastici"
+    },
+    {
+        "id": "inject-schedule-check",
+        "type": "inject",
+        "z": "schedule-notification-flow",
+        "name": "Controlla Eventi Ogni Minuto",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 80,
+        "wires": [["mysql-events-query"]]
+    },
+    {
+        "id": "mysql-events-query",
+        "type": "mysql2",
+        "z": "schedule-notification-flow",
+        "name": "Query Eventi da Notificare",
+        "query": "SELECT e.*, u.name as user_name FROM schedule_events e JOIN schedule_users u ON u.id = e.user_id WHERE e.status = 'scheduled' AND e.is_active = 1 AND e.start_at > NOW() AND TIMESTAMPDIFF(MINUTE, NOW(), e.start_at) <= e.notify_before AND NOT EXISTS (SELECT 1 FROM schedule_notifications n WHERE n.event_id = e.id AND n.sent_at > DATE_SUB(NOW(), INTERVAL 1 HOUR))",
+        "server": "mariadb-connection",
+        "x": 380,
+        "y": 80,
+        "wires": [["process-events"]]
+    },
+    {
+        "id": "process-events",
+        "type": "function",
+        "z": "schedule-notification-flow",
+        "name": "Elabora Eventi",
+        "func": "if (msg.payload && msg.payload.length > 0) {\n    // Invia notifica per ogni evento\n    msg.payload.forEach(event => {\n        const notifyMsg = {\n            payload: {\n                user_id: event.user_id,\n                title: `📅 ${event.title}`,\n                message: `Inizio tra ${event.notify_before} minuti\\n${event.description || ''}`,\n                event_id: event.id,\n                channel: 'mobile'\n            }\n        };\n        \n        // Invia alla chiamata API\n        node.send([notifyMsg, null]);\n    });\n} else {\n    // Nessun evento da notificare\n    node.send([null, {payload: 'no_events'}]);\n}\n\nreturn null;",
+        "outputs": 2,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 600,
+        "y": 80,
+        "wires": [["ha-api-call"], []]
+    },
+    {
+        "id": "ha-api-call",
+        "type": "http request",
+        "z": "schedule-notification-flow",
+        "name": "Chiama API Notifiche HA",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "body",
+        "url": "http://localhost:8123/api/student_schedule_v2/notify",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "bearer",
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "Content-Type",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 850,
+        "y": 40,
+        "wires": [["log-notification"]]
+    },
+    {
+        "id": "log-notification",
+        "type": "debug",
+        "z": "schedule-notification-flow",
+        "name": "Log Notifica",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1050,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "webhook-flow",
+        "type": "tab",
+        "label": "Student Schedule Webhook",
+        "disabled": false,
+        "info": "Flusso per gestione webhook esterni"
+    },
+    {
+        "id": "webhook-endpoint",
+        "type": "http in",
+        "z": "webhook-flow",
+        "name": "Webhook Ingresso",
+        "url": "/student-schedule-webhook",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 120,
+        "y": 120,
+        "wires": [["validate-webhook"]]
+    },
+    {
+        "id": "validate-webhook",
+        "type": "function",
+        "z": "webhook-flow",
+        "name": "Valida Dati Webhook",
+        "func": "const data = msg.payload;\n\n// Validazione campi obbligatori\nconst required = ['user_id', 'title', 'start_at', 'end_at'];\nconst missing = required.filter(field => !data[field]);\n\nif (missing.length > 0) {\n    msg.payload = {error: `Campi obbligatori mancanti: ${missing.join(', ')}`};\n    return [null, msg];\n}\n\n// Validazione formato date\nconst dateFields = ['start_at', 'end_at'];\nfor (const field of dateFields) {\n    if (isNaN(Date.parse(data[field]))) {\n        msg.payload = {error: `Formato data non valido per ${field}`};\n        return [null, msg];\n    }\n}\n\n// Normalizza dati\nmsg.payload = {\n    user_id: parseInt(data.user_id),\n    title: data.title,\n    description: data.description || '',\n    start_at: data.start_at,\n    end_at: data.end_at,\n    category: data.category || 'general',\n    notify_before: data.notify_before || 10,\n    notify_channels: data.notify_channels || ['mobile'],\n    status: data.status || 'scheduled',\n    is_active: 1\n};\n\nreturn [msg, null];",
+        "outputs": 2,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 120,
+        "wires": [["call-ha-webhook-api"], ["webhook-error"]]
+    },
+    {
+        "id": "call-ha-webhook-api",
+        "type": "http request",
+        "z": "webhook-flow",
+        "name": "Chiama API Webhook HA",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "body",
+        "url": "http://localhost:8123/api/student_schedule_v2/webhook",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "bearer",
+        "headers": [],
+        "x": 600,
+        "y": 80,
+        "wires": [["webhook-success", "log-webhook"]]
+    },
+    {
+        "id": "webhook-success",
+        "type": "http response",
+        "z": "webhook-flow",
+        "name": "Risposta Successo",
+        "statusCode": "200",
+        "headers": {"content-type": "application/json"},
+        "x": 850,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "webhook-error",
+        "type": "http response",
+        "z": "webhook-flow",
+        "name": "Risposta Errore",
+        "statusCode": "400",
+        "headers": {"content-type": "application/json"},
+        "x": 600,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "log-webhook",
+        "type": "debug",
+        "z": "webhook-flow",
+        "name": "Log Webhook",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 850,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "retry-flow",
+        "type": "tab",
+        "label": "Notification Retry System",
+        "disabled": false,
+        "info": "Sistema di retry per notifiche fallite"
+    },
+    {
+        "id": "inject-retry-check",
+        "type": "inject",
+        "z": "retry-flow",
+        "name": "Controlla Retry Ogni 5 Minuti",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "300",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 100,
+        "wires": [["mysql-failed-notifications"]]
+    },
+    {
+        "id": "mysql-failed-notifications",
+        "type": "mysql2",
+        "z": "retry-flow",
+        "name": "Query Notifiche Fallite",
+        "query": "SELECT n.*, e.title as event_title, u.name as user_name FROM schedule_notifications n JOIN schedule_events e ON n.event_id = e.id JOIN schedule_users u ON n.user_id = u.id WHERE n.status = 'failed' AND n.retry_count < 3 AND n.created_at > DATE_SUB(NOW(), INTERVAL 1 DAY)",
+        "server": "mariadb-connection",
+        "x": 420,
+        "y": 100,
+        "wires": [["retry-notifications"]]
+    },
+    {
+        "id": "retry-notifications",
+        "type": "function",
+        "z": "retry-flow",
+        "name": "Ritenta Notifiche",
+        "func": "if (msg.payload && msg.payload.length > 0) {\n    msg.payload.forEach(notification => {\n        const retryMsg = {\n            payload: {\n                user_id: notification.user_id,\n                title: `🔄 Retry: ${notification.title}`,\n                message: notification.message,\n                event_id: notification.event_id,\n                channel: notification.channel,\n                retry_id: notification.id\n            }\n        };\n        \n        node.send(retryMsg);\n    });\n}\n\nreturn null;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 680,
+        "y": 100,
+        "wires": [["retry-api-call"]]
+    },
+    {
+        "id": "retry-api-call",
+        "type": "http request",
+        "z": "retry-flow",
+        "name": "Ritenta API Notifiche",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "body",
+        "url": "http://localhost:8123/api/student_schedule_v2/notify",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "bearer",
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "Content-Type",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 920,
+        "y": 100,
+        "wires": [["update-retry-status"]]
+    },
+    {
+        "id": "update-retry-status",
+        "type": "function",
+        "z": "retry-flow",
+        "name": "Aggiorna Status Retry",
+        "func": "const retryId = msg.payload.retry_id;\nconst success = msg.statusCode === 200;\n\nmsg.topic = success ? 'UPDATE schedule_notifications SET status = \"sent\", retry_count = retry_count + 1, sent_at = NOW() WHERE id = ?' : 'UPDATE schedule_notifications SET retry_count = retry_count + 1 WHERE id = ?';\nmsg.payload = [retryId];\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1180,
+        "y": 100,
+        "wires": [["mysql-update-retry"]]
+    },
+    {
+        "id": "mysql-update-retry",
+        "type": "mysql2",
+        "z": "retry-flow",
+        "name": "Aggiorna Retry DB",
+        "query": "",
+        "server": "mariadb-connection",
+        "x": 1400,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "mariadb-connection",
+        "type": "mysql2-server",
+        "host": "core-mariadb",
+        "port": "3306",
+        "db": "homeassistant",
+        "username": "",
+        "password": ""
+    }
+]
