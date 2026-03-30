@@ -200,6 +200,11 @@
         <h2><i class="fas fa-plus-circle"></i> Nuovo Evento</h2>
         <span class="close" onclick="closeAddEventModal()">&times;</span>
       </div>
+      <div class="modal-actions" style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 20px; padding: 10px; background: #f8f9fa; border-radius: 6px;">
+        <button type="submit" form="addEventForm" class="btn btn-success">
+          <i class="fas fa-save"></i> Salva
+        </button>
+      </div>
       <form id="addEventForm" class="form-grid">
         <div class="form-group">
           <label for="eventUser">Utente</label>
@@ -235,19 +240,88 @@
           <input type="number" id="notifyBefore" value="10" min="0">
         </div>
         <div class="form-group">
+          <label for="sendNotification">
+            <input type="checkbox" id="sendNotification" checked> Invia notifica
+          </label>
+        </div>
+        <div class="form-group">
           <label for="eventStatus">Stato</label>
           <select id="eventStatus">
             <option value="scheduled">Programmato</option>
             <option value="completed">Completato</option>
           </select>
         </div>
-        <div class="form-buttons">
-          <button type="button" class="btn btn-secondary" onclick="closeAddEventModal()">
-            <i class="fas fa-times"></i> Annulla
-          </button>
-          <button type="submit" class="btn btn-success">
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal per modificare evento -->
+  <div id="editEventModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2><i class="fas fa-edit"></i> Modifica Evento</h2>
+        <span class="close" onclick="closeEditEventModal()">&times;</span>
+      </div>
+      <div class="modal-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 10px; background: #f8f9fa; border-radius: 6px;">
+        <div>
+          <button class="btn btn-success" onclick="saveEditedEvent()">
             <i class="fas fa-save"></i> Salva
           </button>
+          <button class="btn btn-danger" onclick="deleteCurrentEvent()">
+            <i class="fas fa-trash"></i> Elimina
+          </button>
+        </div>
+        <div>
+          <button class="btn btn-info" onclick="duplicateEvent()">
+            <i class="fas fa-copy"></i> Duplica
+          </button>
+        </div>
+      </div>
+      <form id="editEventForm" class="form-grid">
+        <div class="form-group">
+          <label for="editEventUser">Utente</label>
+          <select id="editEventUser" required></select>
+        </div>
+        <div class="form-group">
+          <label for="editEventCategory">Categoria</label>
+          <select id="editEventCategory">
+            <option value="school">Scuola</option>
+            <option value="sport">Sport</option>
+            <option value="extra">Extra</option>
+            <option value="general">Generale</option>
+          </select>
+        </div>
+        <div class="form-group full-width">
+          <label for="editEventTitle">Titolo</label>
+          <input type="text" id="editEventTitle" required>
+        </div>
+        <div class="form-group full-width">
+          <label for="editEventDescription">Descrizione</label>
+          <textarea id="editEventDescription"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="editEventStart">Inizio</label>
+          <input type="datetime-local" id="editEventStart" required>
+        </div>
+        <div class="form-group">
+          <label for="editEventEnd">Fine</label>
+          <input type="datetime-local" id="editEventEnd" required>
+        </div>
+        <div class="form-group">
+          <label for="editNotifyBefore">Notifica (minuti prima)</label>
+          <input type="number" id="editNotifyBefore" value="10" min="0">
+        </div>
+        <div class="form-group">
+          <label for="editSendNotification">
+            <input type="checkbox" id="editSendNotification" checked> Invia notifica
+          </label>
+        </div>
+        <div class="form-group">
+          <label for="editEventStatus">Stato</label>
+          <select id="editEventStatus">
+            <option value="scheduled">Programmato</option>
+            <option value="completed">Completato</option>
+          </select>
         </div>
       </form>
     </div>
@@ -259,6 +333,7 @@
     let events = [];
     let calendar;
     let currentView = 'calendar';
+    let currentEditingEvent = null;
 
     // Utility functions
     async function fetchJSON(url, options = {}) {
@@ -330,6 +405,135 @@
       document.getElementById('addEventForm').reset();
     }
 
+    function openEditEventModal(event) {
+      currentEditingEvent = event;
+      document.getElementById('editEventModal').style.display = 'block';
+      populateEditForm(event);
+    }
+
+    function closeEditEventModal() {
+      document.getElementById('editEventModal').style.display = 'none';
+      document.getElementById('editEventForm').reset();
+      currentEditingEvent = null;
+    }
+
+    function populateEditForm(event) {
+      const userSelect = document.getElementById('editEventUser');
+      userSelect.innerHTML = users.map(u => `<option value="${u.id}" ${u.id == event.user_id ? 'selected' : ''}>${u.name}</option>`).join('');
+
+      document.getElementById('editEventCategory').value = event.category || 'school';
+      document.getElementById('editEventTitle').value = event.title || '';
+      document.getElementById('editEventDescription').value = event.description || '';
+      document.getElementById('editEventStart').value = event.start_at ? event.start_at.slice(0, 16) : '';
+      document.getElementById('editEventEnd').value = event.end_at ? event.end_at.slice(0, 16) : '';
+      document.getElementById('editNotifyBefore').value = event.notify_before || 10;
+      document.getElementById('editSendNotification').checked = event.notify_before !== null && event.notify_before !== undefined;
+      document.getElementById('editEventStatus').value = event.status || 'scheduled';
+    }
+
+    async function saveEditedEvent() {
+      if (!currentEditingEvent) return;
+
+      const sendNotification = document.getElementById('editSendNotification').checked;
+
+      const formData = {
+        user_id: parseInt(document.getElementById('editEventUser').value),
+        title: document.getElementById('editEventTitle').value,
+        description: document.getElementById('editEventDescription').value,
+        start_at: document.getElementById('editEventStart').value + ':00',
+        end_at: document.getElementById('editEventEnd').value + ':00',
+        category: document.getElementById('editEventCategory').value,
+        status: document.getElementById('editEventStatus').value
+      };
+
+      if (sendNotification) {
+        formData.notify_before = parseInt(document.getElementById('editNotifyBefore').value) || 10;
+        formData.notify_channels = ['mobile'];
+      }
+
+      try {
+        showLoading();
+        const result = await fetch(`/api/student_schedule_v2/events/${currentEditingEvent.id}`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(formData)
+        });
+
+        if (result.ok) {
+          closeEditEventModal();
+          await loadData();
+        } else {
+          alert('Errore nel salvare l\'evento');
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Errore di connessione');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function deleteCurrentEvent() {
+      if (!currentEditingEvent) return;
+      if (!confirm('Sei sicuro di voler eliminare questo evento?')) return;
+
+      try {
+        showLoading();
+        const result = await fetch(`/api/student_schedule_v2/events/${currentEditingEvent.id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+
+        if (result.ok) {
+          closeEditEventModal();
+          await loadData();
+        } else {
+          alert('Errore nell\'eliminare l\'evento');
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Errore di connessione');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function duplicateEvent() {
+      if (!currentEditingEvent) return;
+
+      const formData = {
+        user_id: parseInt(document.getElementById('editEventUser').value),
+        title: document.getElementById('editEventTitle').value + ' (copia)',
+        description: document.getElementById('editEventDescription').value,
+        start_at: document.getElementById('editEventStart').value + ':00',
+        end_at: document.getElementById('editEventEnd').value + ':00',
+        category: document.getElementById('editEventCategory').value,
+        notify_before: parseInt(document.getElementById('editNotifyBefore').value) || 10,
+        notify_channels: ['mobile'],
+        status: 'scheduled',
+        is_active: 1
+      };
+
+      try {
+        showLoading();
+        const result = await postJSON('/api/student_schedule_v2/events', formData);
+        if (result.success) {
+          closeEditEventModal();
+          await loadData();
+        } else {
+          alert('Errore nel duplicare l\'evento');
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Errore di connessione');
+      } finally {
+        hideLoading();
+      }
+    }
+
     function populateUserSelect() {
       const select = document.getElementById('eventUser');
       select.innerHTML = users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
@@ -339,6 +543,8 @@
     async function handleAddEvent(e) {
       e.preventDefault();
 
+      const sendNotification = document.getElementById('sendNotification').checked;
+
       const formData = {
         user_id: parseInt(document.getElementById('eventUser').value),
         title: document.getElementById('eventTitle').value,
@@ -346,11 +552,15 @@
         start_at: document.getElementById('eventStart').value + ':00',
         end_at: document.getElementById('eventEnd').value + ':00',
         category: document.getElementById('eventCategory').value,
-        notify_before: parseInt(document.getElementById('notifyBefore').value) || 10,
-        notify_channels: ['mobile'],
+        notify_channels: sendNotification ? ['mobile'] : [],
         status: document.getElementById('eventStatus').value,
         is_active: 1
       };
+
+      if (sendNotification) {
+        formData.notify_before = parseInt(document.getElementById('notifyBefore').value) || 10;
+        formData.notify_channels = ['mobile'];
+      }
 
       try {
         showLoading();
@@ -370,7 +580,13 @@
     }
 
     async function updateEventStatus(eventId, status) {
+      // Non permettere modifica di istanze ricorrenti
+      if (typeof eventId === 'string' && eventId.includes('-')) {
+        alert('Non è possibile modificare istanze di eventi ricorrenti. Modifica l\'evento originale.');
+        return;
+      }
       try {
+        console.log('Updating event', eventId, 'to status', status);
         const result = await fetch(`/api/student_schedule_v2/events/${eventId}`, {
           method: 'PUT',
           headers: {
@@ -379,27 +595,45 @@
           },
           body: JSON.stringify({ status })
         });
+        console.log('Update result:', result.status, result.ok);
         if (result.ok) {
           await loadData();
+        } else {
+          const errorText = await result.text();
+          console.error('Update failed:', errorText);
+          alert('Errore nell\'aggiornamento: ' + errorText);
         }
       } catch (error) {
         console.error('Error updating event:', error);
+        alert('Errore di connessione: ' + error.message);
       }
     }
 
     async function deleteEvent(eventId) {
+      // Non permettere modifica di istanze ricorrenti
+      if (typeof eventId === 'string' && eventId.includes('-')) {
+        alert('Non è possibile eliminare istanze di eventi ricorrenti. Modifica l\'evento originale.');
+        return;
+      }
       if (!confirm('Sei sicuro di voler eliminare questo evento?')) return;
 
       try {
+        console.log('Deleting event', eventId);
         const result = await fetch(`/api/student_schedule_v2/events/${eventId}`, {
           method: 'DELETE',
           headers: { 'Authorization': 'Bearer ' + token }
         });
+        console.log('Delete result:', result.status, result.ok);
         if (result.ok) {
           await loadData();
+        } else {
+          const errorText = await result.text();
+          console.error('Delete failed:', errorText);
+          alert('Errore nell\'eliminazione: ' + errorText);
         }
       } catch (error) {
         console.error('Error deleting event:', error);
+        alert('Errore di connessione: ' + error.message);
       }
     }
 
@@ -491,24 +725,12 @@
     }
 
     function showEventDetails(event) {
-      const details = `
-        <strong>${event.title}</strong><br>
-        Utente: ${event.user_name}<br>
-        Categoria: ${event.category}<br>
-        Inizio: ${new Date(event.start_at).toLocaleString('it-IT')}<br>
-        Fine: ${new Date(event.end_at).toLocaleString('it-IT')}<br>
-        Stato: ${event.status}<br>
-        ${event.description ? `Descrizione: ${event.description}<br>` : ''}
-        <div style="margin-top: 10px;">
-          ${event.status !== 'completed' ?
-            `<button class="status-btn complete-btn" onclick="updateEventStatus(${event.id}, 'completed')">✓ Completa</button>` : ''}
-          <button class="status-btn delete-btn" onclick="deleteEvent(${event.id})">🗑️ Elimina</button>
-        </div>
-      `;
-      // Simple alert for now - could be enhanced with a modal
-      if (confirm(details + '\n\nVuoi modificare questo evento?')) {
-        // Could open edit modal here
+      // Non permettere modifica di istanze ricorrenti
+      if (event.id && typeof event.id === 'string' && event.id.includes('-')) {
+        alert('Non è possibile modificare istanze di eventi ricorrenti. Modifica l\'evento originale.');
+        return;
       }
+      openEditEventModal(event);
     }
 
     // Table view
@@ -530,13 +752,22 @@
         const isNow = isEventNow(e.start_at, e.end_at);
         const rowClass = e.status === 'completed' ? 'event-completed' : (isNow ? 'event-now' : '');
 
-        const actions = e.status !== 'completed'
+        const actions = e.status !== 'completed' && !(e.id && typeof e.id === 'string' && e.id.includes('-'))
           ? `<button class="status-btn complete-btn" onclick="updateEventStatus(${e.id}, 'completed')">✓ Completa</button>
              <button class="status-btn delete-btn" onclick="deleteEvent(${e.id})">🗑️ Elimina</button>`
           : '<span>Completato</span>';
 
         const tr = document.createElement('tr');
         tr.className = rowClass;
+        tr.style.cursor = 'pointer';
+        tr.onclick = () => {
+          // Non permettere modifica di istanze ricorrenti
+          if (e.id && typeof e.id === 'string' && e.id.includes('-')) {
+            alert('Non è possibile modificare istanze di eventi ricorrenti. Modifica l\'evento originale.');
+            return;
+          }
+          showEventDetails(e);
+        };
         tr.innerHTML = `
           <td>${e.user_name}</td>
           <td><strong>${e.title}</strong>${e.description ? '<br><small>' + e.description + '</small>' : ''}</td>

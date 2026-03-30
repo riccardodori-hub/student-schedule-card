@@ -198,19 +198,24 @@ class ScheduleEventView(HomeAssistantView):
     name = "api:student_schedule_v2:event"
     requires_auth = True
 
-    async def put(self, request):
+    async def put(self, request, event_id):
         try:
             hass = request.app["hass"]
             pool = await get_db_pool(hass)
-            event_id = int(request.match_info['event_id'])
+            event_id = int(event_id)
             data = await request.json()
+
+            _LOGGER.info(f"PUT event {event_id} with data: {data}")
 
             # Verifica che l'evento esista
             async with pool.acquire() as conn:
                 async with conn.cursor(aiomysql.DictCursor) as cur:
                     await cur.execute("SELECT id FROM schedule_events WHERE id = %s AND is_active = 1", (event_id,))
-                    if not await cur.fetchone():
+                    existing = await cur.fetchone()
+                    if not existing:
                         return web.json_response({"error": "Evento non trovato"}, status=404)
+
+                    _LOGGER.info(f"Event {event_id} exists: {existing}")
 
                     # Aggiorna l'evento
                     update_fields = []
@@ -219,14 +224,24 @@ class ScheduleEventView(HomeAssistantView):
 
                     for field in allowed_fields:
                         if field in data:
+                            if field == 'notify_before' and data[field] is None:
+                                # Se notify_before è null, non aggiornarlo (lascia il valore esistente)
+                                continue
                             update_fields.append(f"{field} = %s")
                             update_values.append(data[field] if field != 'notify_channels' else json.dumps(data[field]))
 
+                    _LOGGER.info(f"Update fields: {update_fields}, values: {update_values}")
+
                     if update_fields:
-                        update_fields.append("updated_at = NOW()")
                         query = f"UPDATE schedule_events SET {', '.join(update_fields)} WHERE id = %s"
                         update_values.append(event_id)
-                        await cur.execute(query, update_values)
+                        _LOGGER.info(f"Executing query: {query} with {update_values}")
+                        try:
+                            await cur.execute(query, update_values)
+                            _LOGGER.info(f"Query executed successfully")
+                        except Exception as db_e:
+                            _LOGGER.error(f"Database error: {db_e}", exc_info=True)
+                            raise
 
             _LOGGER.info(f"Event updated: ID {event_id}")
             return web.json_response({"success": True})
@@ -234,11 +249,13 @@ class ScheduleEventView(HomeAssistantView):
             _LOGGER.error(f"Error updating event: {e}", exc_info=True)
             return web.json_response({"error": str(e)}, status=500)
 
-    async def delete(self, request):
+    async def delete(self, request, event_id):
         try:
             hass = request.app["hass"]
             pool = await get_db_pool(hass)
-            event_id = int(request.match_info['event_id'])
+            event_id = int(event_id)
+
+            _LOGGER.info(f"DELETE event {event_id}")
 
             async with pool.acquire() as conn:
                 async with conn.cursor() as cur:
@@ -355,6 +372,8 @@ class ScheduleNotificationsView(HomeAssistantView):
             hass = request.app["hass"]
             data = await request.json()
 
+            _LOGGER.info(f"Notify request: {data}")
+
             # Validate required fields
             if not all(k in data for k in ["user_id", "title", "message"]):
                 return web.json_response({"error": "Campi obbligatori: user_id, title, message"}, status=400)
@@ -369,14 +388,23 @@ class ScheduleNotificationsView(HomeAssistantView):
             if not user:
                 return web.json_response({"error": "Utente non trovato"}, status=404)
 
+            _LOGGER.info(f"User found: {user}")
+
             # Determine notification service
-            notify_service = user.get("notify_service") or "mobile_app"
+            notify_service = user["notify_service"] if user["notify_service"] else None
+            if not notify_service:
+                _LOGGER.warning(f"No notify_service configured for user {user['name']}, using fallback")
+                notify_service = "mobile_app"
+            
             if notify_service.startswith("notify."):
                 service_name = notify_service.replace("notify.", "")
             else:
                 service_name = notify_service
 
+            _LOGGER.info(f"Sending notification via service: notify.{service_name}")
+
             # Send notification via HA
+            notification_sent = False
             try:
                 await hass.services.async_call(
                     "notify",
@@ -390,8 +418,11 @@ class ScheduleNotificationsView(HomeAssistantView):
                         }
                     }
                 )
+                notification_sent = True
+                _LOGGER.info(f"Notification sent successfully via {service_name}")
             except Exception as e:
-                # Fallback to persistent notification if mobile app fails
+                _LOGGER.warning(f"Failed to send via {service_name}: {e}")
+                # Fallback to persistent notification if service fails
                 try:
                     await hass.services.async_call(
                         "persistent_notification",
@@ -401,11 +432,13 @@ class ScheduleNotificationsView(HomeAssistantView):
                             "message": data["message"]
                         }
                     )
+                    notification_sent = True
+                    _LOGGER.info("Fallback to persistent_notification succeeded")
                 except Exception as fallback_e:
-                    # Log the error but don't fail the request
-                    pass
+                    _LOGGER.error(f"Fallback also failed: {fallback_e}")
 
-            # Log notification (schema compatibility fallback)
+            # Log notification always (regardless of whether it was sent)
+            _LOGGER.info(f"Attempting to log notification in database. Sent: {notification_sent}")
             async with pool.acquire() as conn:
                 async with conn.cursor() as cur:
                     payload_json = json.dumps({
@@ -420,33 +453,38 @@ class ScheduleNotificationsView(HomeAssistantView):
                             (
                                 data["user_id"],
                                 data.get("event_id"),
-                                "sent",
+                                "sent" if notification_sent else "failed",
                                 data.get("channel", "mobile"),
                                 payload_json
                             )
                         )
+                        _LOGGER.info("Notification logged in database with payload schema")
                     except aiomysql.OperationalError as db_err:
+                        _LOGGER.warning(f"Database error on insert (trying fallback schema): {db_err}")
                         # Backward compatibilità con vecchi schema che avevano title/message
-                        if "Unknown column 'payload'" in str(db_err) or "Unknown column 'title'" in str(db_err):
-                            await cur.execute(
-                                "INSERT INTO schedule_notifications (user_id, event_id, title, message, channel, sent_at) "
-                                "VALUES (%s, %s, %s, %s, %s, NOW())",
-                                (
-                                    data["user_id"],
-                                    data.get("event_id"),
-                                    data["title"],
-                                    data["message"],
-                                    data.get("channel", "mobile")
+                        if "Unknown column 'payload'" in str(db_err) or "Unknown column 'scheduled_at'" in str(db_err):
+                            try:
+                                await cur.execute(
+                                    "INSERT INTO schedule_notifications (user_id, event_id, title, message, channel, sent_at) "
+                                    "VALUES (%s, %s, %s, %s, %s, NOW())",
+                                    (
+                                        data["user_id"],
+                                        data.get("event_id"),
+                                        data["title"],
+                                        data["message"],
+                                        data.get("channel", "mobile")
+                                    )
                                 )
-                            )
+                                _LOGGER.info("Notification logged in database with fallback schema")
+                            except Exception as retry_err:
+                                _LOGGER.error(f"Fallback insert also failed: {retry_err}", exc_info=True)
                         else:
-                            raise
+                            _LOGGER.error(f"Database error: {db_err}", exc_info=True)
 
-
-            _LOGGER.info(f"Notification sent to user {user['name']}: {data['title']}")
+            _LOGGER.info(f"Notification handled for user {user['name']}: {data['title']}")
             return web.json_response({"success": True, "user": user["name"]})
         except Exception as e:
-            _LOGGER.error(f"Error sending notification: {e}", exc_info=True)
+            _LOGGER.error(f"Error in notify endpoint: {e}", exc_info=True)
             return web.json_response({"error": str(e)}, status=500)
 
 class ScheduleWebhookView(HomeAssistantView):
@@ -485,16 +523,19 @@ class ScheduleWebhookView(HomeAssistantView):
                     )
                     event_id = cur.lastrowid
 
-            # Send confirmation notification
-            await hass.services.async_call(
-                "notify",
-                "mobile_app",
-                {
-                    "title": "📅 Nuovo Evento da Webhook",
-                    "message": f"Evento '{data['title']}' creato automaticamente",
-                    "data": {"channel": "Student Schedule"}
-                }
-            )
+            # Send confirmation notification (optional - skip if fails)
+            try:
+                await hass.services.async_call(
+                    "notify",
+                    "mobile_app",
+                    {
+                        "title": "📅 Nuovo Evento da Webhook",
+                        "message": f"Evento '{data['title']}' creato automaticamente",
+                        "data": {"channel": "Student Schedule"}
+                    }
+                )
+            except Exception as notify_err:
+                _LOGGER.warning(f"Failed to send webhook confirmation notification: {notify_err}")
 
             _LOGGER.info(f"Webhook event created: ID {event_id}")
             return web.json_response({"success": True, "event_id": event_id})

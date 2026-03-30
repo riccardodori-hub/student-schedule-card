@@ -1,0 +1,1840 @@
+[
+    {
+        "id": "e4d4c927c1b4dd41",
+        "type": "tab",
+        "label": "Pulizie fase trigger",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "7f1b77f9beedfbc0",
+        "type": "tab",
+        "label": "pulizie statistics",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "70db57f744df9fbc",
+        "type": "tab",
+        "label": "student_schedule",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "schedule-notification-flow",
+        "type": "tab",
+        "label": "Student Schedule Notifications",
+        "disabled": false,
+        "info": "Flusso per notifiche automatiche degli eventi scolastici"
+    },
+    {
+        "id": "webhook-flow",
+        "type": "tab",
+        "label": "Student Schedule Webhook",
+        "disabled": false,
+        "info": "Flusso per gestione webhook esterni"
+    },
+    {
+        "id": "retry-flow",
+        "type": "tab",
+        "label": "Notification Retry System",
+        "disabled": false,
+        "info": "Sistema di retry per notifiche fallite"
+    },
+    {
+        "id": "sqlite_config",
+        "type": "sqlitedb",
+        "db": "/homeassistant/pulizie.db",
+        "mode": "RWC"
+    },
+    {
+        "id": "caa7d5e111c50f70",
+        "type": "server",
+        "name": "Home Assistant",
+        "version": 6,
+        "addon": false,
+        "rejectUnauthorizedCerts": true,
+        "ha_boolean": [
+            "y",
+            "yes",
+            "true",
+            "on",
+            "home",
+            "open"
+        ],
+        "connectionDelay": true,
+        "cacheJson": true,
+        "heartbeat": true,
+        "heartbeatInterval": 30,
+        "areaSelector": "friendlyName",
+        "deviceSelector": "friendlyName",
+        "entitySelector": "friendlyName",
+        "statusSeparator": ": ",
+        "statusYear": "hidden",
+        "statusMonth": "short",
+        "statusDay": "numeric",
+        "statusHourCycle": "default",
+        "statusTimeFormat": "h:m",
+        "enableGlobalContextStore": false
+    },
+    {
+        "id": "sqlite_db",
+        "type": "sqlitedb",
+        "db": "/config/pulizie.db"
+    },
+    {
+        "id": "fb67a69ecd033a99",
+        "type": "MySQLdatabase",
+        "name": "core-mariadb",
+        "host": "core-mariadb",
+        "port": "3306",
+        "db": "pulizie",
+        "tz": "",
+        "charset": "UTF8"
+    },
+    {
+        "id": "mysql_pulizie",
+        "type": "MySQLdatabase",
+        "name": "MySQL Pulizie",
+        "host": "localhost",
+        "port": "3306",
+        "db": "pulizie",
+        "tz": "",
+        "charset": "UTF8"
+    },
+    {
+        "id": "c3e9a3facda86a7c",
+        "type": "mqtt-broker",
+        "name": "mosquitto",
+        "broker": "core-mosquitto",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "95a991c1d73cbb66",
+        "type": "mysql2-server",
+        "host": "core-mariadb",
+        "port": "3306",
+        "username": "student_schedule",
+        "password": "student",
+        "db": "student_schedule",
+        "servername": "student_schedule"
+    },
+    {
+        "id": "mariadb-connection",
+        "type": "mysql2-server",
+        "host": "core-mariadb",
+        "port": "3306",
+        "username": "",
+        "password": "",
+        "db": "homeassistant"
+    },
+    {
+        "id": "df34b203171c5d9c",
+        "type": "inject",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Aggiorna liste (all'avvio + ogni ora)",
+        "props": [],
+        "repeat": "3600",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 5,
+        "topic": "",
+        "x": 180,
+        "y": 100,
+        "wires": [
+            [
+                "fun_leggi_operatori",
+                "f8cda6c76e722986",
+                "fun_trigger_query_aggregati"
+            ]
+        ]
+    },
+    {
+        "id": "78448032613297e3",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Format operatori → input_select",
+        "func": "msg.data = {\n  options: msg.payload.map(row => row.nome)\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 60,
+        "wires": [
+            [
+                "db9d31731acb271c"
+            ]
+        ]
+    },
+    {
+        "id": "db9d31731acb271c",
+        "type": "api-call-service",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Aggiorna input_select.cleaning_operator",
+        "server": "caa7d5e111c50f70",
+        "version": 7,
+        "debugenabled": false,
+        "action": "input_select.set_options",
+        "floorId": [],
+        "areaId": [],
+        "deviceId": [],
+        "entityId": [
+            "input_select.cleaning_operator"
+        ],
+        "labelId": [],
+        "data": "msg.data",
+        "dataType": "jsonata",
+        "mergeContext": "",
+        "mustacheAltTags": true,
+        "outputProperties": [],
+        "queue": "none",
+        "blockInputOverrides": false,
+        "domain": "input_select",
+        "service": "set_options",
+        "x": 1040,
+        "y": 60,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "a6acf1ac465fd3a0",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Format zone → input_select",
+        "func": "msg.data = {\n  options: msg.payload.map(row => row.nome)\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 730,
+        "y": 120,
+        "wires": [
+            [
+                "06f687fe73473d86"
+            ]
+        ]
+    },
+    {
+        "id": "06f687fe73473d86",
+        "type": "api-call-service",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Aggiorna input_select.cleaning_zone",
+        "server": "caa7d5e111c50f70",
+        "version": 7,
+        "debugenabled": false,
+        "action": "input_select.set_options",
+        "floorId": [],
+        "areaId": [],
+        "deviceId": [],
+        "entityId": [
+            "input_select.cleaning_zone"
+        ],
+        "labelId": [],
+        "data": "msg.data",
+        "dataType": "jsonata",
+        "mergeContext": "",
+        "mustacheAltTags": true,
+        "outputProperties": [],
+        "queue": "none",
+        "blockInputOverrides": false,
+        "domain": "input_select",
+        "service": "set_options",
+        "x": 1040,
+        "y": 120,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "3c6935b1f592dc38",
+        "type": "server-events",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Trigger Start Cleaning",
+        "server": "caa7d5e111c50f70",
+        "version": 3,
+        "exposeAsEntityConfig": "",
+        "eventType": "call_service",
+        "eventData": "",
+        "waitForRunning": true,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "eventData"
+            }
+        ],
+        "x": 190,
+        "y": 260,
+        "wires": [
+            [
+                "902a5f1c5b655dee"
+            ]
+        ]
+    },
+    {
+        "id": "902a5f1c5b655dee",
+        "type": "switch",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Filtro input_button.start_cleaning",
+        "property": "payload.event.service_data.entity_id",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "input_button.start_cleaning",
+                "vt": "str"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 480,
+        "y": 260,
+        "wires": [
+            [
+                "33e6bb23f8036b31",
+                "f19b1b62d3ef12d9",
+                "84a3e0011b2c05e0"
+            ]
+        ]
+    },
+    {
+        "id": "33e6bb23f8036b31",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Set trigger",
+        "func": "msg.trigger = true;\nmsg.topic = 'trigger';\nmsg.payload = { trigger: true };\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 730,
+        "y": 180,
+        "wires": [
+            [
+                "be1c07a7de1eb9b2"
+            ]
+        ]
+    },
+    {
+        "id": "f19b1b62d3ef12d9",
+        "type": "api-current-state",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Leggi operatore selezionato",
+        "server": "caa7d5e111c50f70",
+        "version": 3,
+        "outputs": 1,
+        "halt_if": "",
+        "halt_if_type": "str",
+        "halt_if_compare": "is",
+        "entity_id": "input_text.cleaning_default_operator",
+        "state_type": "str",
+        "blockInputOverrides": false,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "string",
+                "valueType": "entityState"
+            },
+            {
+                "property": "topic",
+                "propertyType": "msg",
+                "value": "operator",
+                "valueType": "str"
+            }
+        ],
+        "for": "",
+        "forType": "num",
+        "x": 740,
+        "y": 260,
+        "wires": [
+            [
+                "6f59865342db4a1b"
+            ]
+        ]
+    },
+    {
+        "id": "6f59865342db4a1b",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Cleanup operator",
+        "func": "let v = (typeof msg.payload === 'string') ? msg.payload : (msg.payload && msg.payload.operator_name) || msg.operator_name;\nif (v === undefined || v === null) {\n  node.warn('Cleanup operator: nessun nome operatore ricevuto. Inoltro comunque msg con undefined.');\n}\nmsg.operator_name = v;\nmsg.payload = v;\nmsg.topic = 'operator';\nnode.warn('Cleanup operator forward: ' + v);\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1000,
+        "y": 260,
+        "wires": [
+            [
+                "be1c07a7de1eb9b2",
+                "e33c73d95fcb818e"
+            ]
+        ]
+    },
+    {
+        "id": "84a3e0011b2c05e0",
+        "type": "api-current-state",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Leggi zona selezionata",
+        "server": "caa7d5e111c50f70",
+        "version": 3,
+        "outputs": 1,
+        "halt_if": "",
+        "halt_if_type": "str",
+        "halt_if_compare": "is",
+        "entity_id": "input_text.cleaning_default_zone",
+        "state_type": "str",
+        "blockInputOverrides": false,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "string",
+                "valueType": "entityState"
+            },
+            {
+                "property": "topic",
+                "propertyType": "msg",
+                "value": "zone",
+                "valueType": "str"
+            }
+        ],
+        "for": "",
+        "forType": "num",
+        "x": 740,
+        "y": 320,
+        "wires": [
+            [
+                "c0e12353f2518d12"
+            ]
+        ]
+    },
+    {
+        "id": "c0e12353f2518d12",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Cleanup zone",
+        "func": "let v = (typeof msg.payload === 'string') ? msg.payload : (msg.payload && msg.payload.zone_name) || msg.zone_name;\nif (v === undefined || v === null) {\n  node.warn('Cleanup zone: nessun nome zona ricevuto. Inoltro comunque msg con undefined.');\n}\nmsg.zone_name = v;\nmsg.payload = v;\nmsg.topic = 'zone';\nnode.warn('Cleanup zone forward: ' + v);\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 980,
+        "y": 320,
+        "wires": [
+            [
+                "be1c07a7de1eb9b2"
+            ]
+        ]
+    },
+    {
+        "id": "be1c07a7de1eb9b2",
+        "type": "join",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Sincronizza dati START",
+        "mode": "array",
+        "property": "msg",
+        "propertyType": "msg",
+        "key": "topic",
+        "joiner": ".",
+        "joinerType": "str",
+        "useparts": true,
+        "accumulate": "false",
+        "timeout": "5",
+        "count": "3",
+        "x": 1010,
+        "y": 200,
+        "wires": [
+            [
+                "3b7ffcf8a4437270",
+                "8596d65305e86e27"
+            ]
+        ]
+    },
+    {
+        "id": "3b7ffcf8a4437270",
+        "type": "debug",
+        "z": "e4d4c927c1b4dd41",
+        "name": "DEBUG JOIN OUTPUT",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1210,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "8596d65305e86e27",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Estrai dati START",
+        "func": "const messages = (Array.isArray(msg.payload) && msg.payload) || [msg];\nnode.warn('=== ESTRAI DATI START: ' + messages.length + ' messaggi ===');\n\nlet operator_name = null;\nlet zone_name = null;\nlet trigger = false;\n\nconst m = messages[0];\n  const topic = m.topic;\n  const p = m.payload;\n  node.warn( \n   ', operator_name: ' + m.operator_name \n  + ', zone_name: ' + m.zone_name);\n\n  trigger = true;\n\n\n  // operator value: prefer explicit properties, then payload string\n  operator_name = m.operator_name;\n\n  // zone value\n  zone_name = m.zone_name;\n\n\nnode.warn('Risultati: trigger=' + trigger + ', operator=' + operator_name + ', zone=' + zone_name);\n\nif (!operator_name || !zone_name || !trigger) {\n  node.warn('✗ ERRORE: Dati incompleti!');\n  return null;\n}\n\nmsg.operator = operator_name;\nmsg.zone = zone_name;\nnode.warn('✓ Dati COMPLETI! Procedo con INSERT');\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1280,
+        "y": 280,
+        "wires": [
+            [
+                "836309fc76f22a47",
+                "e33c73d95fcb818e"
+            ]
+        ]
+    },
+    {
+        "id": "836309fc76f22a47",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Costruisci INSERT pulizie",
+        "func": "const now = new Date();\nconst data = now.toISOString().slice(0, 10);\nconst ora = now.toTimeString().slice(0, 8);\n\nconst operator = msg.operator.replace(/'/g, \"''\");\nconst zone = msg.zone.replace(/'/g, \"''\");\n\nmsg.topic = `\nINSERT INTO pulizie (data, ora_inizio, operatore_id, zona_id)\nSELECT '${data}', '${ora}', o.id, z.id\nFROM operatori o\nJOIN zone z ON z.nome = '${zone}'\nWHERE o.nome = '${operator}';\n`;\n\nnode.warn(\"SQL Query: \" + msg.topic);\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1470,
+        "y": 180,
+        "wires": [
+            [
+                "65ce833ae25712c4",
+                "70ace28f3a490585"
+            ]
+        ]
+    },
+    {
+        "id": "65ce833ae25712c4",
+        "type": "api-call-service",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Set cleaning_active = ON",
+        "server": "caa7d5e111c50f70",
+        "version": 7,
+        "debugenabled": false,
+        "action": "input_boolean.turn_on",
+        "floorId": [],
+        "areaId": [],
+        "deviceId": [],
+        "entityId": [
+            "input_boolean.cleaning_active"
+        ],
+        "labelId": [],
+        "data": "",
+        "dataType": "jsonata",
+        "mergeContext": "",
+        "mustacheAltTags": true,
+        "outputProperties": [],
+        "queue": "none",
+        "blockInputOverrides": false,
+        "domain": "input_boolean",
+        "service": "turn_on",
+        "x": 1640,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "92e61615f834b13c",
+        "type": "debug",
+        "z": "e4d4c927c1b4dd41",
+        "name": "DEBUG SQL START",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1820,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "c32bc88fd515aaf9",
+        "type": "server-events",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Trigger Stop Cleaning",
+        "server": "caa7d5e111c50f70",
+        "version": 3,
+        "exposeAsEntityConfig": "",
+        "eventType": "call_service",
+        "eventData": "",
+        "waitForRunning": true,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "eventData"
+            }
+        ],
+        "x": 190,
+        "y": 420,
+        "wires": [
+            [
+                "1aafc7e3a325adcc"
+            ]
+        ]
+    },
+    {
+        "id": "1aafc7e3a325adcc",
+        "type": "switch",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Filtro input_button.stop_cleaning",
+        "property": "payload.event.service_data.entity_id",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "input_button.stop_cleaning",
+                "vt": "str"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 480,
+        "y": 420,
+        "wires": [
+            [
+                "315ee3bf4476c0c3"
+            ]
+        ]
+    },
+    {
+        "id": "315ee3bf4476c0c3",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "UPDATE ultima pulizia",
+        "func": "const now = new Date();\nconst ora_fine = now.toTimeString().slice(0, 8);\n\nmsg.topic = `\nUPDATE pulizie\nSET \n    ora_fine = ?,\n    durata_minuti = TIMESTAMPDIFF(\n        MINUTE,\n        CONCAT(data, ' ', ora_inizio),\n        CONCAT(data, ' ', ?)\n    )\nWHERE id = (SELECT id FROM pulizie ORDER BY id DESC LIMIT 1);\n`;\n\nmsg.payload = [ora_fine, ora_fine];\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 780,
+        "y": 420,
+        "wires": [
+            [
+                "0481ea17f30f7aa7",
+                "c3541db130579819"
+            ]
+        ]
+    },
+    {
+        "id": "0481ea17f30f7aa7",
+        "type": "api-call-service",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Set cleaning_active = OFF",
+        "server": "caa7d5e111c50f70",
+        "version": 7,
+        "debugenabled": false,
+        "action": "input_boolean.turn_off",
+        "floorId": [],
+        "areaId": [],
+        "deviceId": [],
+        "entityId": [
+            "input_boolean.cleaning_active"
+        ],
+        "labelId": [],
+        "data": "",
+        "dataType": "jsonata",
+        "mergeContext": "",
+        "mustacheAltTags": true,
+        "outputProperties": [],
+        "queue": "none",
+        "blockInputOverrides": false,
+        "domain": "input_boolean",
+        "service": "turn_off",
+        "x": 1120,
+        "y": 480,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8f77e02eed769dc7",
+        "type": "debug",
+        "z": "e4d4c927c1b4dd41",
+        "name": "DEBUG SQL STOP",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1320,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "40bd37a075bbafad",
+        "type": "mysql",
+        "z": "e4d4c927c1b4dd41",
+        "mydb": "fb67a69ecd033a99",
+        "name": "Leggi operatori",
+        "x": 480,
+        "y": 80,
+        "wires": [
+            [
+                "78448032613297e3"
+            ]
+        ]
+    },
+    {
+        "id": "fun_leggi_operatori",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Query operatori",
+        "func": "msg.topic = \"SELECT nome FROM operatori ORDER BY nome;\";\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 40,
+        "wires": [
+            [
+                "40bd37a075bbafad"
+            ]
+        ]
+    },
+    {
+        "id": "117e86b5ce235090",
+        "type": "mysql",
+        "z": "e4d4c927c1b4dd41",
+        "mydb": "fb67a69ecd033a99",
+        "name": "leggi zone",
+        "x": 470,
+        "y": 140,
+        "wires": [
+            [
+                "a6acf1ac465fd3a0"
+            ]
+        ]
+    },
+    {
+        "id": "f8cda6c76e722986",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "query zone",
+        "func": "msg.topic = \"SELECT nome FROM zone ORDER BY nome;\";\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 200,
+        "wires": [
+            [
+                "117e86b5ce235090"
+            ]
+        ]
+    },
+    {
+        "id": "70ace28f3a490585",
+        "type": "mysql",
+        "z": "e4d4c927c1b4dd41",
+        "mydb": "fb67a69ecd033a99",
+        "name": "DB pulizie",
+        "x": 1720,
+        "y": 100,
+        "wires": [
+            [
+                "92e61615f834b13c"
+            ]
+        ]
+    },
+    {
+        "id": "c3541db130579819",
+        "type": "mysql",
+        "z": "e4d4c927c1b4dd41",
+        "mydb": "fb67a69ecd033a99",
+        "name": "DB pulizie (STOP)",
+        "x": 1030,
+        "y": 380,
+        "wires": [
+            [
+                "8f77e02eed769dc7",
+                "fun_trigger_query_aggregati"
+            ]
+        ]
+    },
+    {
+        "id": "e33c73d95fcb818e",
+        "type": "debug",
+        "z": "e4d4c927c1b4dd41",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1120,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "linkout_stats_aggiornamento",
+        "type": "link out",
+        "z": "e4d4c927c1b4dd41",
+        "name": "OUT → pulizie statistics",
+        "mode": "link",
+        "links": [
+            "e95d967af385bba6"
+        ],
+        "x": 1285,
+        "y": 540,
+        "wires": []
+    },
+    {
+        "id": "sql_aggregati_pulizie",
+        "type": "mysql",
+        "z": "e4d4c927c1b4dd41",
+        "mydb": "fb67a69ecd033a99",
+        "name": "Query aggregati pulizie",
+        "x": 685,
+        "y": 540,
+        "wires": [
+            [
+                "fun_costruisci_payload_stats"
+            ]
+        ]
+    },
+    {
+        "id": "fun_costruisci_payload_stats",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Costruisci payload statistiche",
+        "func": "// La query aggregata restituisce row.lista come STRINGA JSON.\n// Qui la convertiamo in un array JS vero, così il dispatcher può fare JSON.stringify correttamente.\n\nconst row = msg.payload[0] || {};\n\nmsg.payload = {\n    ore_giorno: row.ore_giorno || 0,\n    ore_settimana_corrente: row.ore_settimana_corrente || 0,\n    ore_settimana_precedente: row.ore_settimana_precedente || 0,\n    ore_mese: row.ore_mese || 0,\n    ultima_inizio: row.ultima_inizio || null\n};\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1005,
+        "y": 540,
+        "wires": [
+            [
+                "linkout_stats_aggiornamento"
+            ]
+        ]
+    },
+    {
+        "id": "trigger_query_aggregati",
+        "type": "link in",
+        "z": "e4d4c927c1b4dd41",
+        "name": "IN da STOP pulizie",
+        "links": [],
+        "x": 385,
+        "y": 540,
+        "wires": [
+            [
+                "sql_aggregati_pulizie"
+            ]
+        ]
+    },
+    {
+        "id": "fun_trigger_query_aggregati",
+        "type": "function",
+        "z": "e4d4c927c1b4dd41",
+        "name": "Trigger → Query aggregati",
+        "func": "msg.topic = `\nSELECT\n  (SELECT SUM(durata_minuti)/60 FROM pulizie WHERE data = CURDATE()) AS ore_giorno,\n  (SELECT SUM(durata_minuti)/60 FROM pulizie WHERE YEARWEEK(data,1)=YEARWEEK(CURDATE(),1)) AS ore_settimana_corrente,\n  (SELECT SUM(durata_minuti)/60 FROM pulizie WHERE YEARWEEK(data,1)=YEARWEEK(CURDATE(),1)-1) AS ore_settimana_precedente,\n  (SELECT SUM(durata_minuti)/60 FROM pulizie WHERE YEAR(data)=YEAR(CURDATE()) AND MONTH(data)=MONTH(CURDATE())) AS ore_mese,\n  (SELECT CONCAT(data,' ',ora_inizio) FROM pulizie ORDER BY id DESC LIMIT 1) AS ultima_inizio;\n`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 200,
+        "y": 600,
+        "wires": [
+            [
+                "trigger_query_aggregati"
+            ]
+        ]
+    },
+    {
+        "id": "1018fec1a08d4cf2",
+        "type": "inject",
+        "z": "7f1b77f9beedfbc0",
+        "name": "MQTT Discovery (una volta)",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "2",
+        "topic": "",
+        "x": 180,
+        "y": 160,
+        "wires": [
+            [
+                "799c2717af370b26",
+                "2775634eb58b4c08",
+                "1b9b2584c45adee5",
+                "3de3ebe434f490d4",
+                "e7fb7c4ace31df92"
+            ]
+        ]
+    },
+    {
+        "id": "799c2717af370b26",
+        "type": "function",
+        "z": "7f1b77f9beedfbc0",
+        "name": "DISCOVERY ore settimana corrente",
+        "func": "msg.payload = {\n    name: \"Pulizie Ore Settimana Corrente\",\n    state_topic: \"pulizie/ore_settimana_corrente\",\n    unit_of_measurement: \"h\",\n    device_class: \"duration\",\n    unique_id: \"pulizie_ore_settimana_corrente\",\n    device: {\n        identifiers: [\"pulizie\"],\n        name: \"Pulizie\",\n        manufacturer: \"Node-RED\"\n    }\n};\nmsg.topic = \"homeassistant/sensor/pulizie_ore_settimana_corrente/config\";\nreturn msg;",
+        "outputs": 1,
+        "x": 520,
+        "y": 120,
+        "wires": [
+            [
+                "dca465b46ccc55e2"
+            ]
+        ]
+    },
+    {
+        "id": "dca465b46ccc55e2",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "MQTT OUT settimana corrente",
+        "topic": "",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 880,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "2775634eb58b4c08",
+        "type": "function",
+        "z": "7f1b77f9beedfbc0",
+        "name": "DISCOVERY ore settimana precedente",
+        "func": "msg.payload = {\n    name: \"Pulizie Ore Settimana Precedente\",\n    state_topic: \"pulizie/ore_settimana_precedente\",\n    unit_of_measurement: \"h\",\n    device_class: \"duration\",\n    unique_id: \"pulizie_ore_settimana_precedente\",\n    device: {\n        identifiers: [\"pulizie\"],\n        name: \"Pulizie\",\n        manufacturer: \"Node-RED\"\n    }\n};\nmsg.topic = \"homeassistant/sensor/pulizie_ore_settimana_precedente/config\";\nreturn msg;",
+        "outputs": 1,
+        "x": 530,
+        "y": 160,
+        "wires": [
+            [
+                "2009560dcffdf0a0"
+            ]
+        ]
+    },
+    {
+        "id": "2009560dcffdf0a0",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "MQTT OUT settimana precedente",
+        "topic": "",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 890,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "1b9b2584c45adee5",
+        "type": "function",
+        "z": "7f1b77f9beedfbc0",
+        "name": "DISCOVERY ore mese",
+        "func": "msg.payload = {\n    name: \"Pulizie Ore Mese\",\n    state_topic: \"pulizie/ore_mese\",\n    unit_of_measurement: \"h\",\n    device_class: \"duration\",\n    unique_id: \"pulizie_ore_mese\",\n    device: {\n        identifiers: [\"pulizie\"],\n        name: \"Pulizie\",\n        manufacturer: \"Node-RED\"\n    }\n};\nmsg.topic = \"homeassistant/sensor/pulizie_ore_mese/config\";\nreturn msg;",
+        "outputs": 1,
+        "x": 500,
+        "y": 200,
+        "wires": [
+            [
+                "04eaeb6cdc8baccb"
+            ]
+        ]
+    },
+    {
+        "id": "04eaeb6cdc8baccb",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "MQTT OUT mese",
+        "topic": "",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 860,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "3de3ebe434f490d4",
+        "type": "function",
+        "z": "7f1b77f9beedfbc0",
+        "name": "DISCOVERY ore giorno",
+        "func": "msg.payload = {\n    name: \"Pulizie Ore Giorno\",\n    state_topic: \"pulizie/ore_giorno\",\n    unit_of_measurement: \"h\",\n    device_class: \"duration\",\n    unique_id: \"pulizie_ore_giorno\",\n    device: {\n        identifiers: [\"pulizie\"],\n        name: \"Pulizie\",\n        manufacturer: \"Node-RED\"\n    }\n};\nmsg.topic = \"homeassistant/sensor/pulizie_ore_giorno/config\";\nreturn msg;",
+        "outputs": 1,
+        "x": 490,
+        "y": 240,
+        "wires": [
+            [
+                "9829a8cb0ab0c211"
+            ]
+        ]
+    },
+    {
+        "id": "9829a8cb0ab0c211",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "MQTT OUT giorno",
+        "topic": "",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 850,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "e7fb7c4ace31df92",
+        "type": "function",
+        "z": "7f1b77f9beedfbc0",
+        "name": "DISCOVERY ultima inizio",
+        "func": "msg.payload = {\n    name: \"Pulizie Ultima Inizio\",\n    state_topic: \"pulizie/ultima_inizio\",\n    unique_id: \"pulizie_ultima_inizio\",\n    device: {\n        identifiers: [\"pulizie\"],\n        name: \"Pulizie\",\n        manufacturer: \"Node-RED\"\n    }\n};\nmsg.topic = \"homeassistant/sensor/pulizie_ultima_inizio/config\";\nreturn msg;",
+        "outputs": 1,
+        "x": 490,
+        "y": 280,
+        "wires": [
+            [
+                "9c002234ce0ec989"
+            ]
+        ]
+    },
+    {
+        "id": "9c002234ce0ec989",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "MQTT OUT ultima inizio",
+        "topic": "",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 850,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "d7fd0424a1d38eb8",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "STATE settimana corrente",
+        "topic": "pulizie/ore_settimana_corrente",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 880,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "774580e02a7e775c",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "STATE settimana precedente",
+        "topic": "pulizie/ore_settimana_precedente",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 890,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "94ee349dd903edd4",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "STATE mese",
+        "topic": "pulizie/ore_mese",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 860,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "a9b47908650b44a7",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "STATE giorno",
+        "topic": "pulizie/ore_giorno",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 850,
+        "y": 540,
+        "wires": []
+    },
+    {
+        "id": "d0c065a66e405ba5",
+        "type": "mqtt out",
+        "z": "7f1b77f9beedfbc0",
+        "name": "STATE ultima inizio",
+        "topic": "pulizie/ultima_inizio",
+        "qos": "0",
+        "retain": "true",
+        "broker": "c3e9a3facda86a7c",
+        "x": 850,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "e95d967af385bba6",
+        "type": "link in",
+        "z": "7f1b77f9beedfbc0",
+        "name": "IN ← Pulizie fase trigger",
+        "links": [
+            "linkout_stats_aggiornamento"
+        ],
+        "x": 120,
+        "y": 500,
+        "wires": [
+            [
+                "f04419eddde88a49"
+            ]
+        ]
+    },
+    {
+        "id": "f04419eddde88a49",
+        "type": "function",
+        "z": "7f1b77f9beedfbc0",
+        "name": "Smista statistiche → STATE MQTT",
+        "func": "const p = msg.payload || {};\nreturn [\n    { payload: p.ore_settimana_corrente },\n    { payload: p.ore_settimana_precedente },\n    { payload: p.ore_mese },\n    { payload: p.ore_giorno },\n    { payload: p.ultima_inizio }\n];",
+        "outputs": 5,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 500,
+        "wires": [
+            [
+                "d7fd0424a1d38eb8"
+            ],
+            [
+                "774580e02a7e775c"
+            ],
+            [
+                "94ee349dd903edd4"
+            ],
+            [
+                "a9b47908650b44a7"
+            ],
+            [
+                "d0c065a66e405ba5"
+            ]
+        ]
+    },
+    {
+        "id": "6cb31b7a75c5f7b9",
+        "type": "mysql2",
+        "z": "70db57f744df9fbc",
+        "name": "DB: query eventi imminenti",
+        "server": "95a991c1d73cbb66",
+        "bind": "",
+        "topic": "",
+        "x": 320,
+        "y": 200,
+        "wires": [
+            [
+                "3b5984c7444f930d"
+            ]
+        ]
+    },
+    {
+        "id": "4537c67701943835",
+        "type": "inject",
+        "z": "70db57f744df9fbc",
+        "name": "Ogni minuto",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "2",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 60,
+        "wires": [
+            [
+                "44574e6f0af5d35a"
+            ]
+        ]
+    },
+    {
+        "id": "44574e6f0af5d35a",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Genera query eventi imminenti",
+        "func": "var q = `SELECT e.id, e.user_id, e.title, e.description, e.start_at, e.end_at, e.notify_before, e.notify_channels, u.notify_service, u.tts_media_player\nFROM schedule_events e\nJOIN schedule_users u ON u.id = e.user_id\nWHERE e.is_active=1\n  AND e.start_at BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 60 MINUTE)\n  AND e.status='scheduled'\n  AND NOT EXISTS (\n    SELECT 1 FROM schedule_notifications n WHERE n.event_id=e.id AND n.status='sent' AND n.channel='mobile'\n  )\nORDER BY e.start_at`;\nmsg.topic = q;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 250,
+        "y": 140,
+        "wires": [
+            [
+                "6cb31b7a75c5f7b9"
+            ]
+        ]
+    },
+    {
+        "id": "3b5984c7444f930d",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Crea notifiche payload",
+        "func": "// msg.payload è array eventi\nvar notifications = [];\nmsg.payload.forEach(function(ev){\n    try {\n        var notifyChannels = JSON.parse(ev.notify_channels);\n    } catch (e) {\n        notifyChannels = ['mobile'];\n    }\n    var note = {\n        event_id: ev.id,\n        user_id: ev.user_id,\n        title: ev.title,\n        body: (ev.description || '') + ' - ' + ev.start_at + ' / ' + ev.end_at,\n        notify_service: ev.notify_service,\n        tts_media_player: ev.tts_media_player,\n        channels: notifyChannels,\n        scheduled_at: new Date().toISOString().slice(0,19).replace('T',' '),\n        status: 'pending'\n    };\n    notifications.push(note);\n});\nmsg.notifications = notifications;\nmsg.payload = notifications;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 420,
+        "y": 260,
+        "wires": [
+            [
+                "074c134e93917e70"
+            ]
+        ]
+    },
+    {
+        "id": "074c134e93917e70",
+        "type": "split",
+        "z": "70db57f744df9fbc",
+        "name": "Per evento",
+        "splt": "\n",
+        "spltType": "str",
+        "arraySplt": 1,
+        "stream": false,
+        "addname": "payload",
+        "x": 530,
+        "y": 320,
+        "wires": [
+            [
+                "e34c82fb1f7e83f2"
+            ]
+        ]
+    },
+    {
+        "id": "e34c82fb1f7e83f2",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Invia notifica mobile e tts",
+        "func": "var note = msg.payload || {};\nvar channels = Array.isArray(note.channels) ? note.channels : [];\nvar nodes = [];\nif (channels.indexOf('mobile') !== -1 && note.notify_service) {\n    var mobile = {\n        payload:{\n            domain:'notify',\n            service: note.notify_service.replace('notify.',''),\n            service_data: { title: note.title, message: note.body }\n        }\n    };\n    nodes.push(mobile);\n}\nif (channels.indexOf('tts') !== -1 && note.tts_media_player) {\n    var tts = {\n        payload:{\n            domain:'tts',\n            service:'google_translate_say',\n            service_data: { entity_id: note.tts_media_player, message: note.body }\n        }\n    };\n    nodes.push(tts);\n}\nif (nodes.length===0) {\n    // fallback persistent notification\n    var persist = {\n        payload:{\n            domain:'persistent_notification',\n            service:'create',\n            service_data: { title: note.title || 'Notifica', message: note.body || '' }\n        }\n    };\n    nodes.push(persist);\n}\nmsg.actions = nodes;\nmsg.note = note;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 380,
+        "wires": [
+            [
+                "e59f81dc9e95d60b"
+            ]
+        ]
+    },
+    {
+        "id": "e59f81dc9e95d60b",
+        "type": "change",
+        "z": "70db57f744df9fbc",
+        "name": "Operazioni in serie",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "note",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 750,
+        "y": 440,
+        "wires": [
+            [
+                "e7160af808e1c1be"
+            ]
+        ]
+    },
+    {
+        "id": "e7160af808e1c1be",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Inserisci storico notifiche",
+        "func": "const note = msg.note || {};\nconst eventId = note.event_id || null;\nconst userId = note.user_id || null;\nconst scheduledAt = note.scheduled_at || new Date().toISOString().slice(0,19).replace('T',' ');\nconst payloadText = JSON.stringify(note).replace(/'/g, \"\\\\'\");\nmsg.topic = `INSERT INTO schedule_notifications (event_id, user_id, scheduled_at, status, channel, payload) VALUES (${eventId !== null ? eventId : 'NULL'}, ${userId !== null ? userId : 'NULL'}, '${scheduledAt}', 'sent', 'mobile', '${payloadText}')`;\nmsg.payload = null;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 870,
+        "y": 500,
+        "wires": [
+            [
+                "bd0ea86befad1c82"
+            ]
+        ]
+    },
+    {
+        "id": "bd0ea86befad1c82",
+        "type": "mysql2",
+        "z": "70db57f744df9fbc",
+        "name": "DB inserisci notification",
+        "server": "95a991c1d73cbb66",
+        "bind": "",
+        "topic": "",
+        "x": 970,
+        "y": 560,
+        "wires": [
+            [
+                "b5124d665b2d5c0e"
+            ]
+        ]
+    },
+    {
+        "id": "b5124d665b2d5c0e",
+        "type": "debug",
+        "z": "70db57f744df9fbc",
+        "name": "Debug finale",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "x": 1090,
+        "y": 600,
+        "wires": []
+    },
+    {
+        "id": "0a1b2c3d4e5f6789",
+        "type": "http in",
+        "z": "70db57f744df9fbc",
+        "name": "Webhook crea evento",
+        "url": "/student_schedule_v2/webhook/event",
+        "method": "post",
+        "x": 180,
+        "y": 700,
+        "wires": [
+            [
+                "1a2b3c4d5e6f7890"
+            ]
+        ]
+    },
+    {
+        "id": "1a2b3c4d5e6f7890",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Prepara query insert",
+        "func": "msg.topic = 'INSERT INTO schedule_events (user_id,title,start_at,end_at) VALUES (' + msg.payload.user_id + ','' + msg.payload.title + '','' + msg.payload.start_at + '','' + msg.payload.end_at + '')'; msg.payload={}; return [msg,{statusCode:201,payload:{success:true}}];",
+        "outputs": 2,
+        "x": 460,
+        "y": 700,
+        "wires": [
+            [
+                "62b55afe3e6ac0e5"
+            ],
+            [
+                "f3b2a1c4d5e6f789"
+            ]
+        ]
+    },
+    {
+        "id": "62b55afe3e6ac0e5",
+        "type": "mysql2",
+        "z": "70db57f744df9fbc",
+        "name": "DB insert event",
+        "server": "95a991c1d73cbb66",
+        "x": 720,
+        "y": 700,
+        "wires": [
+            [
+                "f3b2a1c4d5e6f789"
+            ]
+        ]
+    },
+    {
+        "id": "f3b2a1c4d5e6f789",
+        "type": "http response",
+        "z": "70db57f744df9fbc",
+        "name": "response",
+        "statusCode": "201",
+        "x": 980,
+        "y": 780,
+        "wires": []
+    },
+    {
+        "id": "b5b4c3d2e1f0a987",
+        "type": "inject",
+        "z": "70db57f744df9fbc",
+        "name": "Schedula retry notifiche",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "300",
+        "once": true,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 190,
+        "y": 840,
+        "wires": [
+            [
+                "bfad7e2c1b3a4f5d"
+            ]
+        ]
+    },
+    {
+        "id": "bfad7e2c1b3a4f5d",
+        "type": "function",
+        "z": "70db57f744df9fbc",
+        "name": "Query retry notifications",
+        "func": "msg.topic = \"SELECT n.id, n.event_id, n.channel, n.payload FROM schedule_notifications n WHERE n.status='failed' AND n.updated_at <= DATE_SUB(NOW(), INTERVAL 5 MINUTE) LIMIT 20\"; return msg;",
+        "outputs": 1,
+        "x": 450,
+        "y": 840,
+        "wires": [
+            [
+                "62b55afe3e6ac0e5"
+            ]
+        ]
+    },
+    {
+        "id": "inject-schedule-check",
+        "type": "inject",
+        "z": "schedule-notification-flow",
+        "name": "Controlla Eventi Ogni Minuto",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 190,
+        "y": 160,
+        "wires": [
+            [
+                "mysql-events-query"
+            ]
+        ]
+    },
+    {
+        "id": "mysql-events-query",
+        "type": "mysql2",
+        "z": "schedule-notification-flow",
+        "name": "Query Eventi da Notificare",
+        "server": "95a991c1d73cbb66",
+        "bind": false,
+        "topic": "SELECT e.id, e.user_id, e.title, e.description, e.start_at, e.end_at, e.notify_before, e.notify_channels, u.notify_service, u.tts_media_player FROM schedule_events e JOIN schedule_users u ON u.id = e.user_id WHERE e.is_active=1 AND e.start_at BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 60 MINUTE) AND e.status='scheduled' AND NOT EXISTS (SELECT 1 FROM schedule_notifications n WHERE n.event_id=e.id AND n.status='sent' AND n.channel='mobile') ORDER BY e.start_at",
+        "x": 380,
+        "y": 80,
+        "wires": [
+            [
+                "process-events"
+            ]
+        ]
+    },
+    {
+        "id": "process-events",
+        "type": "function",
+        "z": "schedule-notification-flow",
+        "name": "Elabora Eventi",
+        "func": "if (msg.payload && msg.payload.length > 0) {\n    // Invia notifica per ogni evento\n    msg.payload.forEach(event => {\n        const notifyMsg = {\n            payload: {\n                user_id: event.user_id,\n                title: `📅 ${event.title}`,\n                message: `Inizio tra ${event.notify_before} minuti\\n${event.description || ''}`,\n                event_id: event.id,\n                channel: 'mobile'\n            }\n        };\n        \n        // Invia alla chiamata API\n        node.send([notifyMsg, null]);\n    });\n} else {\n    // Nessun evento da notificare\n    node.send([null, {payload: 'no_events'}]);\n}\n\nreturn null;",
+        "outputs": 2,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 600,
+        "y": 80,
+        "wires": [
+            [
+                "ha-api-call"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "ha-api-call",
+        "type": "http request",
+        "z": "schedule-notification-flow",
+        "name": "Chiama API Notifiche HA",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "body",
+        "url": "http://localhost:8123/api/student_schedule_v2/notify",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "bearer",
+        "bearerAuth": {
+            "type": "bearer",
+            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJmNDY4ZDMxMDZhYzE0NmI1YmNiY2M0Y2QxYzkxMDFlNCIsImlhdCI6MTc3NDYwODE1MSwiZXhwIjoyMDg5OTY4MTUxfQ.a0xa_oDlGkhMxjWgFsPuTTRQNBelNC0ATJJRQLLpsYM"
+        },
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "Content-Type",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 850,
+        "y": 40,
+        "wires": [
+            [
+                "log-notification"
+            ]
+        ]
+    },
+    {
+        "id": "log-notification",
+        "type": "debug",
+        "z": "schedule-notification-flow",
+        "name": "Log Notifica",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1010,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "webhook-endpoint",
+        "type": "http in",
+        "z": "webhook-flow",
+        "name": "Webhook Ingresso",
+        "url": "/student-schedule-webhook",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 120,
+        "y": 120,
+        "wires": [
+            [
+                "validate-webhook"
+            ]
+        ]
+    },
+    {
+        "id": "validate-webhook",
+        "type": "function",
+        "z": "webhook-flow",
+        "name": "Valida Dati Webhook",
+        "func": "const data = msg.payload;\n\n// Validazione campi obbligatori\nconst required = ['user_id', 'title', 'start_at', 'end_at'];\nconst missing = required.filter(field => !data[field]);\n\nif (missing.length > 0) {\n    msg.payload = {error: `Campi obbligatori mancanti: ${missing.join(', ')}`};\n    return [null, msg];\n}\n\n// Validazione formato date\nconst dateFields = ['start_at', 'end_at'];\nfor (const field of dateFields) {\n    if (isNaN(Date.parse(data[field]))) {\n        msg.payload = {error: `Formato data non valido per ${field}`};\n        return [null, msg];\n    }\n}\n\n// Normalizza dati\nmsg.payload = {\n    user_id: parseInt(data.user_id),\n    title: data.title,\n    description: data.description || '',\n    start_at: data.start_at,\n    end_at: data.end_at,\n    category: data.category || 'general',\n    notify_before: data.notify_before || 10,\n    notify_channels: data.notify_channels || ['mobile'],\n    status: data.status || 'scheduled',\n    is_active: 1\n};\n\nreturn [msg, null];",
+        "outputs": 2,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 120,
+        "wires": [
+            [
+                "call-ha-webhook-api"
+            ],
+            [
+                "webhook-error"
+            ]
+        ]
+    },
+    {
+        "id": "call-ha-webhook-api",
+        "type": "http request",
+        "z": "webhook-flow",
+        "name": "Chiama API Webhook HA",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "body",
+        "url": "http://localhost:8123/api/student_schedule_v2/webhook",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "bearer",
+        "headers": [],
+        "x": 600,
+        "y": 80,
+        "wires": [
+            [
+                "webhook-success",
+                "log-webhook"
+            ]
+        ]
+    },
+    {
+        "id": "webhook-success",
+        "type": "http response",
+        "z": "webhook-flow",
+        "name": "Risposta Successo",
+        "statusCode": "200",
+        "headers": {
+            "content-type": "application/json"
+        },
+        "x": 850,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "webhook-error",
+        "type": "http response",
+        "z": "webhook-flow",
+        "name": "Risposta Errore",
+        "statusCode": "400",
+        "headers": {
+            "content-type": "application/json"
+        },
+        "x": 600,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "log-webhook",
+        "type": "debug",
+        "z": "webhook-flow",
+        "name": "Log Webhook",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 850,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "inject-retry-check",
+        "type": "inject",
+        "z": "retry-flow",
+        "name": "Controlla Retry Ogni 5 Minuti",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "300",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 190,
+        "y": 200,
+        "wires": [
+            [
+                "mysql-failed-notifications"
+            ]
+        ]
+    },
+    {
+        "id": "mysql-failed-notifications",
+        "type": "mysql2",
+        "z": "retry-flow",
+        "name": "Query Notifiche Fallite",
+        "server": "95a991c1d73cbb66",
+        "bind": false,
+        "topic": "SELECT id, event_id, user_id, channel, payload FROM schedule_notifications WHERE status='failed' AND updated_at <= DATE_SUB(NOW(), INTERVAL 5 MINUTE) LIMIT 20",
+        "x": 420,
+        "y": 100,
+        "wires": [
+            [
+                "retry-notifications"
+            ]
+        ]
+    },
+    {
+        "id": "retry-notifications",
+        "type": "function",
+        "z": "retry-flow",
+        "name": "Ritenta Notifiche",
+        "func": "if (msg.payload && msg.payload.length > 0) {\n    msg.payload.forEach(notification => {\n        try {\n            const payloadData = JSON.parse(notification.payload || '{}');\n            const retryMsg = {\n                payload: {\n                    user_id: notification.user_id,\n                    title: payloadData.title ? `🔄 Retry: ${payloadData.title}` : '🔄 Retry: Notification',\n                    message: payloadData.message || 'Retry notification',\n                    event_id: notification.event_id,\n                    channel: notification.channel,\n                    retry_id: notification.id\n                }\n            };\n            node.send(retryMsg);\n        } catch (e) {\n            node.warn('Error parsing notification payload: ' + e.message);\n        }\n    });\n}\n\nreturn null;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 680,
+        "y": 100,
+        "wires": [
+            [
+                "retry-api-call"
+            ]
+        ]
+    },
+    {
+        "id": "retry-api-call",
+        "type": "http request",
+        "z": "retry-flow",
+        "name": "Ritenta API Notifiche",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "body",
+        "url": "http://localhost:8123/api/student_schedule_v2/notify",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "bearer",
+        "bearerAuth": {
+            "type": "bearer",
+            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJmNDY4ZDMxMDZhYzE0NmI1YmNiY2M0Y2QxYzkxMDFlNCIsImlhdCI6MTc3NDYwODE1MSwiZXhwIjoyMDg5OTY4MTUxfQ.a0xa_oDlGkhMxjWgFsPuTTRQNBelNC0ATJJRQLLpsYM"
+        },
+        "headers": [
+            {
+                "keyType": "Content-Type",
+                "keyValue": "Content-Type",
+                "valueValue": "application/json"
+            }
+        ],
+        "x": 920,
+        "y": 100,
+        "wires": [
+            [
+                "update-retry-status"
+            ]
+        ]
+    },
+    {
+        "id": "update-retry-status",
+        "type": "function",
+        "z": "retry-flow",
+        "name": "Aggiorna Status Retry",
+        "func": "const retryId = msg.payload?.retry_id || msg.payload?.id || null;\nconst success = msg.statusCode === 200;\nif (!retryId) {\n    node.error('Missing retry_id', msg);\n    return null;\n}\nmsg.topic = success ? `UPDATE schedule_notifications SET status = 'sent', retry_count = retry_count + 1, sent_at = NOW() WHERE id = ${retryId}` : `UPDATE schedule_notifications SET retry_count = retry_count + 1 WHERE id = ${retryId}`;\nmsg.payload = null;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1180,
+        "y": 100,
+        "wires": [
+            [
+                "mysql-update-retry"
+            ]
+        ]
+    },
+    {
+        "id": "mysql-update-retry",
+        "type": "mysql2",
+        "z": "retry-flow",
+        "name": "Aggiorna Retry DB",
+        "server": "mariadb-connection",
+        "x": 1400,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "137e196096b04fd8",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-node-sqlite": "1.1.1",
+            "node-red-contrib-home-assistant-websocket": "0.80.3",
+            "node-red-node-mysql": "3.0.0",
+            "node-red-contrib-mysql2": "0.2.0"
+        }
+    }
+]

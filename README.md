@@ -49,6 +49,12 @@ resources:
 
 4. Restart Home Assistant or reload Lovelace resources.
 
+## 🔔 Notifications
+
+For automatic notifications, import the Node-RED flow from `student_schedule_node_red_flow.json` into your Node-RED instance. This flow checks every minute for upcoming events and sends notifications via Home Assistant.
+
+Test notifications can be sent from the dashboard using the "Test Notifica" button.
+
 ---
 
 ## 🧪 Example Configuration
