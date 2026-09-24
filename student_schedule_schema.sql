@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS `schedule_events` (
 -- Tabella notifiche programmata / eseguita
 CREATE TABLE IF NOT EXISTS `schedule_notifications` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `event_id` INT UNSIGNED NOT NULL,
+  `event_id` INT UNSIGNED NULL,
   `user_id` INT UNSIGNED NOT NULL,
   `scheduled_at` DATETIME NOT NULL,
   `attempt_at` DATETIME NULL,
